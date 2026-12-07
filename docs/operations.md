@@ -2,26 +2,114 @@
 
 PersonaWeaver 是独立 Python 本体加受管 Node/dsh 进程。NapCat 直接连接本体；OlivOS 通过薄桥连接，仍需单独启动本体。数据目录独立保存配置、SQLite、会话日志、附件和请求证据。
 
-## 安装
+## 支持环境与依赖
 
-需要 Python 3.11+、`requirements.txt` 中的依赖，以及严格匹配的 Node 24.22.3。dsh 使用提交 `841f76d3c51966375ebed9b25512ebce4ac02079`（0.2.3-alpha.3），其依赖与构建按锁定 checkout 准备。`agent_runtime/runtime-lock.json` 校验上游构建产物，`product-lock.json` 校验产品接线；仅版本名相同而 hash 不同也会拒绝启动。生产 setup 不下载依赖或修改上游，必须明确设置 `DSH_SOURCE`。
+本体当前采用 POSIX 文件锁（`fcntl`）与符号链接；本地已验证环境为 Linux。原生 Windows 不支持直接运行本体，请在 WSL 2 的 Linux 文件系统中安装完整环境。macOS 具备所需 POSIX 接口，但尚未做本项目安装验收。OlivOS 宿主本身的操作系统支持与独立本体不同；下面的流程以本体和平台在同一 Linux 环境为前提，跨主机/跨 WSL 网络部署不在此流程内。
 
-制品有三份：`personaweaver-core.zip` 包含 Python、后台资源、产品文档及匹配 agent；`personaweaver-agent.zip` 是同版本接线，不是独立聊天服务；`personaweaver-olivos.zip` 仅为宿主薄桥。本体 zip 解压后为 `DeepSeekRP/`。各包的 `manifest.json` 含版本和逐文件 SHA256。升级整体替换匹配的本体与 agent，不混用版本。构建方法见 [开发说明](../CONTRIBUTING.md)。
+| 依赖 | 要求 |
+|---|---|
+| Python | 3.11+，具备 venv 和 pip |
+| Git | 2.26+，用于取得和核对锁定 dsh checkout |
+| Node.js | 严格 24.22.3；即使上游接受其他版本，本产品校验仍拒绝 |
+| pnpm | 11.28.5，与锁定上游的 packageManager 一致 |
+| Python 包 | `requirements.txt`（websockets==16.1.1） |
+| dsh | 提交 `841f76d3c51966375ebed9b25512ebce4ac02079`，版本 0.2.3-alpha.3，须安装依赖并完成构建 |
 
-以下命令在 `DeepSeekRP/` 的父目录执行。先准备 Python 虚拟环境并激活；路径是部署者需替换的示例，不指向已有测试数据。
+新电脑准备依赖需要访问 Git 和包仓库；实际聊天还需要模型端点及已登录的平台。启动暂停状态的管理台不需要模型 key。不要把旧电脑的虚拟环境或 node_modules 直接复制到另一操作系统。
+
+## 新电脑首次安装
+
+以下使用 Bash。先通过系统或版本管理工具安装上述 Python、Git、Node，并确认 `python3 --version`、`node --version`。若系统没有 venv/pip，先安装发行版对应组件。所有路径由你选择；示例只使用当前用户 HOME，不依赖开发者目录。
+
+### 1. 放置项目与虚拟环境
 
 ```bash
-export PATH=/path/to/node-v24.22.3/bin:$PATH
-export DSH_SOURCE=/path/to/pinned-built-deepseek-harness
+export PW_INSTALL_ROOT="$HOME/personaweaver"
+mkdir -p "$PW_INSTALL_ROOT"
+cd "$PW_INSTALL_ROOT"
+# 将开源仓库克隆为 DeepSeekRP；将下一行地址替换成实际发布地址。
+git clone <PersonaWeaver仓库URL> DeepSeekRP
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r DeepSeekRP/requirements.txt
-node DeepSeekRP/agent_runtime/scripts/setup-production.mjs
-python -m DeepSeekRP.personaweaver --data-dir /path/to/new-state init
-python -m DeepSeekRP.personaweaver --data-dir /path/to/new-state admin admin YOUR_MASTER_ACCOUNT
-export PW_MODEL_KEY  # 通过启动环境或秘密管理器提供值
-python -m DeepSeekRP.personaweaver --data-dir /path/to/new-state serve
 ```
 
-`admin` 交互读取至少 12 字符的密码，并将 `master_account` 纳入主控名单。默认后台为 `http://127.0.0.1:8765`。程序不自动读取 `.env`；`.env.example` 只是变量说明。也可安装 wheel，但仍需外部锁定 dsh；不要让源码与 wheel 同时占用同一 Python 导入路径。全局 CLI 还支持 `--node` 指定 Node 可执行文件。
+也可将 `personaweaver-core.zip` 解压到该目录，得到同样的 `DeepSeekRP/`，然后执行 venv 与 pip 命令。目录名及大小写须保持 DeepSeekRP，以便 `python -m DeepSeekRP.personaweaver` 从父目录导入。
+
+制品分为 core、agent、olivos 三包。core 已含匹配 agent 接线；agent 包不是独立聊天服务；olivos 包只有宿主薄桥，不能代替本体。各包 `manifest.json` 包含版本和逐文件 SHA256。不要混用不同版本的本体与 agent。
+
+### 2. 准备锁定 dsh
+
+```bash
+cd "$PW_INSTALL_ROOT"
+npm install --global pnpm@11.28.5
+pnpm --version  # 应为 11.28.5
+node --version # 应为 v24.22.3
+git clone https://github.com/deepseek-ai/deepseek-harness.git deepseek-harness
+cd deepseek-harness
+git checkout --detach 841f76d3c51966375ebed9b25512ebce4ac02079
+pnpm install --frozen-lockfile
+pnpm run build
+cd "$PW_INSTALL_ROOT"
+export DSH_SOURCE="$PW_INSTALL_ROOT/deepseek-harness"
+node DeepSeekRP/agent_runtime/scripts/setup-production.mjs
+```
+
+若 Node 由系统目录提供、全局安装 pnpm 没有写权限，可使用用户级 Node 管理器，或现有 Corepack 提供该精确 pnpm 版本。构建方法对应锁定 checkout 的 README 与开发指南，不使用浮动 npx dsh 替代。
+
+成功时 setup 输出 `Pinned runtime links ready`。它核对上游 commit、Node 版本、`runtime-lock.json` 中的构建文件 hash，以及 `product-lock.json` 中的产品资源，然后在产品 node_modules 建立本地链接。setup 不下载或构建上游。新机器完整联网安装尚未逐系统验证；若同提交重建仍出现 hash 差异，应保留错误文件名并核对工具链/构建，不删除校验或自行重写锁来绕过。
+
+### 3. 初始化并启动
+
+仍在 `$PW_INSTALL_ROOT` 且已激活虚拟环境：
+
+```bash
+export PW_STATE_DIR="$PW_INSTALL_ROOT/state"
+python -m DeepSeekRP.personaweaver --data-dir "$PW_STATE_DIR" init
+python -m DeepSeekRP.personaweaver --data-dir "$PW_STATE_DIR" admin admin YOUR_MASTER_ACCOUNT
+python -m DeepSeekRP.personaweaver --data-dir "$PW_STATE_DIR" serve
+```
+
+将 `YOUR_MASTER_ACCOUNT` 替换为你要授权的主控账号标识；第一个 `admin` 是子命令，第二个是登录用户名。命令交互读取至少 12 字符密码，并将主控标识加入权限名单。浏览器访问 `http://127.0.0.1:8765`，用该用户名和密码登录。初始化默认关闭全局接纳和平台连接，没有启用作用域。
+
+后台页面可访问且能登录，表示本体/Web 启动成功；它不证明模型和 QQ 已连接。完成下一节配置、检查平台状态后再启用接纳。终端 Ctrl+C 正常停机。
+
+## 本地已有安装与再次启动
+
+去除个人信息不会修改已有数据或让 key 自动失效。保留当前数据目录和配置，沿用已安装依赖，仅在启动环境中明确提供位置；从项目父目录运行，不要误用 init、迁移或 upgrade 命令替代正常启动。
+
+```bash
+cd /path/to/project-parent
+source /path/to/python-venv/bin/activate
+export PATH="/path/to/node-v24.22.3/bin:$PATH"
+export DSH_SOURCE=/path/to/pinned-built-deepseek-harness
+export PW_STATE_DIR=/path/to/existing-state
+node DeepSeekRP/agent_runtime/scripts/setup-production.mjs
+read -rs -p '模型 key: ' PW_MODEL_KEY
+printf '\n'
+export PW_MODEL_KEY
+python -m DeepSeekRP.personaweaver --data-dir "$PW_STATE_DIR" serve
+```
+
+新终端需要重新激活环境并设置变量，也可由进程管理器注入。程序不自动读取 `.env`；`.env.example` 是变量名说明。若旧配置显式指定其他 `model.api_key_env`，它不会自动改名或回退，按 [配置说明](configuration.md#模型凭据名称统一) 使用显式切换流程。平台 token 同样通过本体环境提供，不能只设置模型 key 就期待平台鉴权成功。
+
+重新移动项目或 dsh 目录后须重建依赖链接；setup 的 `stale dependency link` 表示旧 node_modules 仍指向旧位置。在停机并确认目标是本项目生成的 `agent_runtime/node_modules` 后，移走该链接目录并重跑 setup。不要移动或清理运行 data 来解决链接问题。
+
+## 启动排查
+
+| 现象 | 检查方式 |
+|---|---|
+| `No module named DeepSeekRP` | 当前目录须为 DeepSeekRP 的父目录，核对大小写和已激活的 Python |
+| `No module named websockets` | 用运行服务的同一个 Python 执行 `python -m pip install -r DeepSeekRP/requirements.txt` |
+| `No module named fcntl` | 说明在原生 Windows；改用 WSL Linux 环境 |
+| `Node version mismatch` / 找不到 node | 核对 `node --version` 与 PATH，CLI 也支持在子命令前指定 `--node /path/to/node` |
+| 缺少 DSH_SOURCE / commit mismatch | 设置已 checkout 到指定 commit 的上游目录，不指向 npm 包或产品 agent_runtime |
+| artifact mismatch / 缺少 lib 文件 | 确认锁定 pnpm 已安装依赖并构建；不要跳过 hash 校验 |
+| 后台端口被占用 | 检查是否已有本体在运行；暂停/停机后调整 config.json 的 web.port，或在管理台保存后重启 |
+| writer.lock 获取失败 | 同一数据目录已有本体进程，先确认进程状态，不通过删除锁文件绕过 |
+| 缺少模型 key / 模型检查失败 | 核对 config 指定的变量名、启动进程环境、Responses 路由和模型 ID |
+
+完整模型/平台就绪仍须真实端点和回执验证；本机合成测试只能验证产品传输与生命周期合同。
 
 ## 首次配置与接入
 

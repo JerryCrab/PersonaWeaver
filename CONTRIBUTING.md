@@ -48,7 +48,7 @@ P0 Mock支持仅在 `agent_runtime/tests/support/p0`，必要合成证据在 `ag
 
 用户的 `data/` 整体保留，不作为自动测试输出目录。测试状态和截图使用临时目录；日志推荐放 `/tmp`，可设置 `PYTHONDONTWRITEBYTECODE=1` 防止生成源码缓存。
 
-full默认在 `dist/` 重新生成zip并完成解包验证；测试结束后可将本次制品移到 `/tmp` 归档，保持工作树不含构建产物。`scripts/package.py --out /tmp/目标目录` 支持独立受控构建。`check_artifacts.py` 可用 `PW_ARTIFACT_DIR` 指定制品目录，完整 `package_e2e` 当前读取默认dist。
+full默认在 `dist/` 重新生成zip并完成解包验证；测试结束后可将本次制品移到 `/tmp` 归档，保持工作树不含构建产物。`scripts/package.py --out /tmp/目标目录` 支持独立受控构建。`check_artifacts.py` 可用 `PW_ARTIFACT_DIR` 指定制品目录，`package_e2e` 同样支持 `PW_ARTIFACT_DIR`，默认读取 dist；解包检查与 E2E 均优先使用显式 `DSH_SOURCE`。
 
 提交前检查新源码、测试和文档均在Git候选清单；缓存、运行数据、密钥、虚拟环境、依赖链接及构建产物不入库。保留当前开发必需的 `.venv` 与 `agent_runtime/node_modules`，不要把所有未跟踪文件视为垃圾。`git diff --check` 通过不代表已经提交，也不代表真实平台质量验收。
 

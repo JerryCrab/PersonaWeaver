@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='pw-t10-unpack-') as directory:
         assert 'kind' not in tool['parameters']['properties']
         assert all(token not in json.dumps(tool['parameters']) for token in ('"oneOf"','"anyOf"','"if"'))
     assert len(list((app/'docs').glob('*.md')))==len([p for p in (root/'docs').glob('*.md') if p.name!='AGENTS.md'])
-    env=dict(os.environ,PYTHONPATH=directory,DSH_SOURCE=str(root.parent/'.deps/deepseek-harness'))
+    env=dict(os.environ,PYTHONPATH=directory,DSH_SOURCE=os.environ.get('DSH_SOURCE',str(root.parent/'.deps/deepseek-harness')))
     subprocess.run([sys.executable,'-m','DeepSeekRP.personaweaver','--data-dir',directory+'/data','init'],cwd=directory,env=env,check=True)
     subprocess.run([node,'scripts/setup-production.mjs'],cwd=app/'agent_runtime',env=env,check=True)
     with sqlite3.connect(directory+'/data/memory.sqlite') as db:

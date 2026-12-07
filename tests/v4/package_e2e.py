@@ -46,12 +46,12 @@ def until(fn,seconds=40):
 
 with tempfile.TemporaryDirectory(prefix='pw-p5-package-') as tmp:
  root=Path(tmp)
- with zipfile.ZipFile(ROOT/'dist/personaweaver-core.zip') as z:z.extractall(root/'release')
+ with zipfile.ZipFile(Path(os.environ.get('PW_ARTIFACT_DIR', ROOT/'dist'))/'personaweaver-core.zip') as z:z.extractall(root/'release')
  package=root/'release/DeepSeekRP';sys.path.insert(0,str(package.parent))
  from DeepSeekRP.adapters.olivos.thin import ThinBridge
  from DeepSeekRP.personaweaver.release import snapshot,restore,hashes
  assert Path(sys.modules['DeepSeekRP'].__file__).resolve().is_relative_to(package)
- env=dict(os.environ,PYTHONPATH=str(package.parent),DSH_SOURCE=str(ROOT.parent/'.deps/deepseek-harness'),PW_MODEL_KEY='synthetic',PW_BRIDGE_TOKEN='synthetic-bridge',PW_NAPCAT_TOKEN='synthetic-napcat')
+ env=dict(os.environ,PYTHONPATH=str(package.parent),DSH_SOURCE=os.environ.get('DSH_SOURCE',str(ROOT.parent/'.deps/deepseek-harness')),PW_MODEL_KEY='synthetic',PW_BRIDGE_TOKEN='synthetic-bridge',PW_NAPCAT_TOKEN='synthetic-napcat')
  subprocess.run([NODE,str(package/'agent_runtime/scripts/setup-production.mjs')],env=env,check=True,stdout=subprocess.DEVNULL)
  provider=ThreadingHTTPServer(('127.0.0.1',0),Provider);provider.calls=[];threading.Thread(target=provider.serve_forever,daemon=True).start()
  loop=asyncio.new_event_loop();threading.Thread(target=loop.run_forever,daemon=True).start();sends=[];clients=[]
