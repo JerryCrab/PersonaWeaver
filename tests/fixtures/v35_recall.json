@@ -1,0 +1,482 @@
+{
+  "documents": [
+    {
+      "id": "fixture-00",
+      "scope": "A",
+      "keyword": "部署向导",
+      "summary": "部署向导：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-01",
+      "scope": "A",
+      "keyword": "权限配置",
+      "summary": "权限配置：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-02",
+      "scope": "A",
+      "keyword": "中文分词",
+      "summary": "中文分词：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-03",
+      "scope": "A",
+      "keyword": "跨日会话",
+      "summary": "跨日会话：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-04",
+      "scope": "A",
+      "keyword": "停止回复",
+      "summary": "停止回复：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-05",
+      "scope": "A",
+      "keyword": "画像争议",
+      "summary": "画像争议：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-06",
+      "scope": "A",
+      "keyword": "别名称呼",
+      "summary": "别名称呼：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-07",
+      "scope": "A",
+      "keyword": "来源删除",
+      "summary": "来源删除：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-08",
+      "scope": "A",
+      "keyword": "版本升级",
+      "summary": "版本升级：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-09",
+      "scope": "A",
+      "keyword": "群内约定",
+      "summary": "群内约定：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-10",
+      "scope": "A",
+      "keyword": "Python-3.12",
+      "summary": "Python-3.12：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-11",
+      "scope": "A",
+      "keyword": "Tool-v2.0",
+      "summary": "Tool-v2.0：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-12",
+      "scope": "A",
+      "keyword": "SQLite",
+      "summary": "SQLite：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-13",
+      "scope": "A",
+      "keyword": "HTTP-429",
+      "summary": "HTTP-429：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-14",
+      "scope": "A",
+      "keyword": "配置回滚",
+      "summary": "配置回滚：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-15",
+      "scope": "A",
+      "keyword": "原子提交",
+      "summary": "原子提交：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-16",
+      "scope": "A",
+      "keyword": "窗口预算",
+      "summary": "窗口预算：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-17",
+      "scope": "A",
+      "keyword": "终档失败",
+      "summary": "终档失败：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-18",
+      "scope": "A",
+      "keyword": "同源去重",
+      "summary": "同源去重：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    },
+    {
+      "id": "fixture-19",
+      "scope": "A",
+      "keyword": "知识来源",
+      "summary": "知识来源：虚构测试事实，条件完整。",
+      "start": "2026-10-27T23:55:00+00:00",
+      "end": "2026-10-28T00:05:00+00:00"
+    }
+  ],
+  "cases": [
+    {
+      "name": "topic-0",
+      "scope": "A",
+      "query": "部署向导说明",
+      "expected": [
+        "fixture-00"
+      ]
+    },
+    {
+      "name": "isolation-0",
+      "scope": "B",
+      "query": "部署向导说明",
+      "expected": []
+    },
+    {
+      "name": "topic-1",
+      "scope": "A",
+      "query": "权限配置检查",
+      "expected": [
+        "fixture-01"
+      ]
+    },
+    {
+      "name": "isolation-1",
+      "scope": "B",
+      "query": "权限配置检查",
+      "expected": []
+    },
+    {
+      "name": "topic-2",
+      "scope": "A",
+      "query": "中文分词规则",
+      "expected": [
+        "fixture-02"
+      ]
+    },
+    {
+      "name": "isolation-2",
+      "scope": "B",
+      "query": "中文分词规则",
+      "expected": []
+    },
+    {
+      "name": "topic-3",
+      "scope": "A",
+      "query": "跨日会话记录",
+      "expected": [
+        "fixture-03"
+      ]
+    },
+    {
+      "name": "isolation-3",
+      "scope": "B",
+      "query": "跨日会话记录",
+      "expected": []
+    },
+    {
+      "name": "topic-4",
+      "scope": "A",
+      "query": "停止回复确认",
+      "expected": [
+        "fixture-04"
+      ]
+    },
+    {
+      "name": "isolation-4",
+      "scope": "B",
+      "query": "停止回复确认",
+      "expected": []
+    },
+    {
+      "name": "topic-5",
+      "scope": "A",
+      "query": "画像争议待核验",
+      "expected": [
+        "fixture-05"
+      ]
+    },
+    {
+      "name": "isolation-5",
+      "scope": "B",
+      "query": "画像争议待核验",
+      "expected": []
+    },
+    {
+      "name": "topic-6",
+      "scope": "A",
+      "query": "别名称呼更新",
+      "expected": [
+        "fixture-06"
+      ]
+    },
+    {
+      "name": "isolation-6",
+      "scope": "B",
+      "query": "别名称呼更新",
+      "expected": []
+    },
+    {
+      "name": "topic-7",
+      "scope": "A",
+      "query": "来源删除测试",
+      "expected": [
+        "fixture-07"
+      ]
+    },
+    {
+      "name": "isolation-7",
+      "scope": "B",
+      "query": "来源删除测试",
+      "expected": []
+    },
+    {
+      "name": "topic-8",
+      "scope": "A",
+      "query": "版本升级要求",
+      "expected": [
+        "fixture-08"
+      ]
+    },
+    {
+      "name": "isolation-8",
+      "scope": "B",
+      "query": "版本升级要求",
+      "expected": []
+    },
+    {
+      "name": "topic-9",
+      "scope": "A",
+      "query": "群内约定范围",
+      "expected": [
+        "fixture-09"
+      ]
+    },
+    {
+      "name": "isolation-9",
+      "scope": "B",
+      "query": "群内约定范围",
+      "expected": []
+    },
+    {
+      "name": "topic-10",
+      "scope": "A",
+      "query": "Python-3.12 runtime",
+      "expected": [
+        "fixture-10"
+      ]
+    },
+    {
+      "name": "isolation-10",
+      "scope": "B",
+      "query": "Python-3.12 runtime",
+      "expected": []
+    },
+    {
+      "name": "topic-11",
+      "scope": "A",
+      "query": "Tool-v2.0 syntax",
+      "expected": [
+        "fixture-11"
+      ]
+    },
+    {
+      "name": "isolation-11",
+      "scope": "B",
+      "query": "Tool-v2.0 syntax",
+      "expected": []
+    },
+    {
+      "name": "topic-12",
+      "scope": "A",
+      "query": "sqlite storage",
+      "expected": [
+        "fixture-12"
+      ]
+    },
+    {
+      "name": "isolation-12",
+      "scope": "B",
+      "query": "sqlite storage",
+      "expected": []
+    },
+    {
+      "name": "topic-13",
+      "scope": "A",
+      "query": "http-429 retry",
+      "expected": [
+        "fixture-13"
+      ]
+    },
+    {
+      "name": "isolation-13",
+      "scope": "B",
+      "query": "http-429 retry",
+      "expected": []
+    },
+    {
+      "name": "topic-14",
+      "scope": "A",
+      "query": "配置回滚步骤",
+      "expected": [
+        "fixture-14"
+      ]
+    },
+    {
+      "name": "isolation-14",
+      "scope": "B",
+      "query": "配置回滚步骤",
+      "expected": []
+    },
+    {
+      "name": "topic-15",
+      "scope": "A",
+      "query": "原子提交成功",
+      "expected": [
+        "fixture-15"
+      ]
+    },
+    {
+      "name": "isolation-15",
+      "scope": "B",
+      "query": "原子提交成功",
+      "expected": []
+    },
+    {
+      "name": "topic-16",
+      "scope": "A",
+      "query": "窗口预算限制",
+      "expected": [
+        "fixture-16"
+      ]
+    },
+    {
+      "name": "isolation-16",
+      "scope": "B",
+      "query": "窗口预算限制",
+      "expected": []
+    },
+    {
+      "name": "topic-17",
+      "scope": "A",
+      "query": "终档失败重试",
+      "expected": [
+        "fixture-17"
+      ]
+    },
+    {
+      "name": "isolation-17",
+      "scope": "B",
+      "query": "终档失败重试",
+      "expected": []
+    },
+    {
+      "name": "topic-18",
+      "scope": "A",
+      "query": "同源去重记录",
+      "expected": [
+        "fixture-18"
+      ]
+    },
+    {
+      "name": "isolation-18",
+      "scope": "B",
+      "query": "同源去重记录",
+      "expected": []
+    },
+    {
+      "name": "topic-19",
+      "scope": "A",
+      "query": "知识来源范围",
+      "expected": [
+        "fixture-19"
+      ]
+    },
+    {
+      "name": "isolation-19",
+      "scope": "B",
+      "query": "知识来源范围",
+      "expected": []
+    },
+    {
+      "name": "single-han",
+      "scope": "A",
+      "query": "配",
+      "expected": []
+    },
+    {
+      "name": "outside-interval",
+      "scope": "A",
+      "query": "跨日会话",
+      "time_range": [
+        "2026-10-29T00:00:00+00:00",
+        "2026-10-30T00:00:00+00:00"
+      ],
+      "expected": []
+    },
+    {
+      "name": "cross-midnight",
+      "scope": "A",
+      "query": "跨日会话",
+      "time_range": [
+        "2026-10-28T00:00:00+00:00",
+        "2026-10-28T01:00:00+00:00"
+      ],
+      "expected": [
+        "fixture-03"
+      ]
+    },
+    {
+      "name": "nfkc",
+      "scope": "A",
+      "query": "ＳＱＬＩＴＥ",
+      "expected": [
+        "fixture-12"
+      ]
+    }
+  ]
+}

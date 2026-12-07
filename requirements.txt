@@ -1,0 +1,2 @@
+# Python 3.11+, standalone core and lightweight host bridge
+websockets==16.1.1

@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Build and package output
+build/
+dist/
+*.egg-info/
+*.opk
+*.zip
+
+# Runtime data and secrets
+data/
+tmp/
+plugin/data/
+config.json
+trigger.json
+history.json
+group_settings.json
+group_activity.json
+group_memories.json
+user_profiles.json
+api_log.jsonl
+debug_log.json
+*.log
+.env
+.env.*
+!.env.example
+
+# IDE and operating-system files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# P6: disposable probe/experiment outputs belong outside source distribution
+agent_runtime/evidence/
+agent_runtime/experiments/
+
+# Private development records (kept locally, never published)
+/develop_logs/
+/devlog/
+/devlogs/
+# Credential material
+.credentials*
+*.pem
+*.key
+*.p12
+*.pfx

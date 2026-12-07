@@ -1,0 +1,17 @@
+{
+  "name": "PersonaWeaver 人格织机",
+  "author": "PersonaWeaver Contributors",
+  "namespace": "PersonaWeaver",
+  "info": "PersonaWeaver v4 OlivOS 薄桥；需独立本体",
+  "priority": 10000,
+  "svn": 1,
+  "compatible_svn": 100,
+  "message_mode": "olivos_string",
+  "support": [
+    {
+      "sdk": "onebot",
+      "platform": "qq",
+      "model": "default"
+    }
+  ]
+}

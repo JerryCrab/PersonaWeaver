@@ -1,0 +1,50 @@
+{
+  "route": "https://provider.example.invalid/v1",
+  "model": "deepseek-flash",
+  "protocol": "Responses",
+  "layer": "direct HTTP; dsh integration separately required",
+  "records": [
+    {
+      "probe": "files_upload_vision",
+      "protocol": "OpenAI Responses / Files multipart",
+      "method": "POST",
+      "endpoint_path": "/v1/files",
+      "content_type": "multipart/form-data; boundary=pw-p0-synthetic-file",
+      "status": 400,
+      "error_body_redacted": {
+        "error": {
+          "code": "",
+          "message": "Model name not specified, model name cannot be empty (request id: 202612021040550097729398268d9d6gthLQ1IJ)",
+          "type": "new_api_error"
+        }
+      },
+      "multipart_fields": {
+        "purpose": "vision",
+        "filename": "synthetic.png",
+        "file_media_type": "image/png",
+        "file_bytes": 1189
+      }
+    },
+    {
+      "probe": "files_upload_user_data",
+      "protocol": "OpenAI Responses / Files multipart",
+      "method": "POST",
+      "endpoint_path": "/v1/files",
+      "content_type": "multipart/form-data; boundary=pw-p0-synthetic-file",
+      "status": 400,
+      "error_body_redacted": {
+        "error": {
+          "code": "",
+          "message": "Model name not specified, model name cannot be empty (request id: 202612021040550366063028268d9d6sNlo1ouh)",
+          "type": "new_api_error"
+        }
+      },
+      "multipart_fields": {
+        "purpose": "user_data",
+        "filename": "synthetic.png",
+        "file_media_type": "image/png",
+        "file_bytes": 1189
+      }
+    }
+  ]
+}

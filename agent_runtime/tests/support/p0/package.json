@@ -1,0 +1,19 @@
+{
+  "name": "@personaweaver/p0",
+  "private": true,
+  "version": "0.0.0-p0",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "test": "node --import tsx --test tests/budget-pure.test.ts tests/history.test.ts",
+    "test:full": "node --import tsx --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": "24.22.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./launcher/cordis.patch.yml"
+    }
+  }
+}

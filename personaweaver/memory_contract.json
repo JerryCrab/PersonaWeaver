@@ -1,0 +1,413 @@
+{
+  "version": 1,
+  "envelope": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "event",
+          "profile",
+          "knowledge"
+        ]
+      },
+      "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "expected_revision": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "value": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "kind",
+      "id",
+      "expected_revision",
+      "value"
+    ],
+    "additionalProperties": false
+  },
+  "rules": {
+    "profile_current_capacity": 10,
+    "profile_name_max_length": 40,
+    "profile_active_preferred_address": 1,
+    "knowledge_basis": {
+      "group_agreement": "agreement",
+      "term_definition": "definition",
+      "capability": "reported",
+      "procedure_experience": "reported",
+      "external_claim": "reported"
+    }
+  },
+  "notes": [
+    "Read detail first. expected_revision is the current aggregate revision; 0 only creates an absent record. Server CAS and deletion generations reject stale writes.",
+    "profile id is the authorized stable person ID; knowledge id MUST be scope (read the full aggregate before write); event id is a stable event ID.",
+    "apply is a complete replacement of the writable content. Profile/knowledge entries MUST retain every existing entry_id including history; revoke with status=revoked (profile also in_current=false). Omitted entries are rejected, not deleted.",
+    "profile current active/disputed entries <=10; active current preferred_address <=1; alias/preferred_address text <=40. Knowledge category/basis must follow rules. Whitespace-only text is invalid.",
+    "delete requires only action=delete, existing target, prior read and CAS. Event becomes deleted and retains content/history; profile/knowledge revoke existing entries; profile clears legacy. Other derived facts and offline history are not erased.",
+    "merge is event-only: sources is 1–20 distinct event IDs/revisions, excluding target; read every source and target first. Full target content is required; all sources are marked deleted and target written in one transaction. Merge sources are operation targets, not stored provenance.",
+    "No source/evidence graph fields are accepted at any depth. Participant IDs and [人物:ID] markers must be authorized within the job snapshot.",
+    "Provided entry_id values must be distinct. Text fields and explicit IDs must not be whitespace-only. Embedded *_json string values must be valid JSON."
+  ],
+  "values": {
+    "event": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "period_start": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "ISO date or datetime; start <= end, comparable timezone forms."
+        },
+        "period_end": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "participants": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "maxItems": 100,
+          "default": []
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "maxItems": 20,
+          "default": []
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "maxItems": 200,
+          "default": [],
+          "description": "Structured JSON objects; no evidence/source-reference fields at any nesting level."
+        },
+        "extraction_status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "partial",
+            "failed"
+          ],
+          "default": "complete"
+        },
+        "memory_status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "deleted"
+          ],
+          "default": "active"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "apply"
+          ],
+          "default": "apply"
+        }
+      },
+      "required": [
+        "summary",
+        "period_start",
+        "period_end"
+      ],
+      "additionalProperties": false
+    },
+    "profile": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entry_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Optional only for a new entry; default generated UUID. Supply stable ID for retries and preserve all existing IDs."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "disputed",
+                  "superseded",
+                  "revoked"
+                ],
+                "default": "active"
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "identity",
+                  "preference",
+                  "communication_style",
+                  "ongoing_activity",
+                  "alias",
+                  "preferred_address"
+                ]
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "self_report",
+                  "observation",
+                  "attributed"
+                ]
+              },
+              "in_current": {
+                "type": "boolean",
+                "default": true
+              }
+            },
+            "required": [
+              "category",
+              "text",
+              "basis"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 1000
+        },
+        "display_name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Optional; default retains current display name."
+        },
+        "clear_legacy": {
+          "type": "boolean",
+          "default": false
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "apply"
+          ],
+          "default": "apply"
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "additionalProperties": false
+    },
+    "knowledge": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entry_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Optional only for a new entry; default generated UUID. Supply stable ID for retries and preserve all existing IDs."
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "disputed",
+                  "superseded",
+                  "revoked"
+                ],
+                "default": "active"
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "group_agreement",
+                  "term_definition",
+                  "capability",
+                  "procedure_experience",
+                  "external_claim"
+                ]
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "agreement",
+                  "definition",
+                  "reported"
+                ]
+              },
+              "keywords": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "maxItems": 20,
+                "default": []
+              }
+            },
+            "required": [
+              "category",
+              "text",
+              "basis"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 1000
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "apply"
+          ],
+          "default": "apply"
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "examples": [
+    {
+      "kind": "event",
+      "id": "e-new",
+      "expected_revision": 0,
+      "value": {
+        "summary": "团队确定周五进行演练",
+        "period_start": "2026-12-01",
+        "period_end": "2026-12-01",
+        "participants": [
+          "p"
+        ],
+        "keywords": [
+          "演练"
+        ],
+        "entries": [
+          {
+            "text": "周五演练"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "event",
+      "id": "e-old",
+      "expected_revision": 1,
+      "value": {
+        "action": "delete"
+      }
+    },
+    {
+      "kind": "profile",
+      "id": "p",
+      "expected_revision": 0,
+      "value": {
+        "entries": [
+          {
+            "entry_id": "p-preference",
+            "category": "preferred_address",
+            "text": "小明",
+            "basis": "self_report"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "profile",
+      "id": "p",
+      "expected_revision": 1,
+      "value": {
+        "action": "delete"
+      }
+    },
+    {
+      "kind": "knowledge",
+      "id": "scope",
+      "expected_revision": 0,
+      "value": {
+        "entries": [
+          {
+            "entry_id": "k-term",
+            "category": "term_definition",
+            "text": "演练指上线前模拟",
+            "basis": "definition",
+            "keywords": [
+              "演练"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "knowledge",
+      "id": "scope",
+      "expected_revision": 1,
+      "value": {
+        "action": "delete"
+      }
+    },
+    {
+      "kind": "event",
+      "id": "e-merged",
+      "expected_revision": 0,
+      "value": {
+        "summary": "团队确定周五进行演练",
+        "period_start": "2026-12-01",
+        "period_end": "2026-12-01",
+        "participants": [
+          "p"
+        ],
+        "keywords": [
+          "演练"
+        ],
+        "entries": [
+          {
+            "text": "周五演练"
+          }
+        ],
+        "action": "merge",
+        "sources": [
+          {
+            "kind": "event",
+            "id": "e-old",
+            "expected_revision": 1
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "schema": 12,
+  "administration_feature": "p5-prompts-history-1",
+  "domain": {
+    "transport": "authenticated loopback HTTP POST /domain",
+    "authority": "SQLite session/scope/role/phase/generation; fixed seven tools and two-sided guard",
+    "limit_bytes": 1048576
+  },
+  "management": {
+    "transport": "private child-process JSONL",
+    "history": "session_history reads native persistence only; event offset and context_offset independently page one fixed boundary; effective surface uses native pure projection; current live consistency is explicit; no Agent creation/resume/flush",
+    "prompts": "immutable SQLite versions; epoch/job/operation freezes before first use; no history rewriting",
+    "limits": "config.transport.ipc_max_bytes (default 64MiB UTF-8 JSONL); request_status/cancel_request bypass session queue; queued cancellation does not cancel running turn",
+    "deadlines": "per-stage total deadline plus cancellation grace; await native idle and domain settlement; on forced exit revoke process domain token before retry"
+  },
+  "host": {
+    "transport": "authenticated loopback WS",
+    "handshake": [
+      "version",
+      "bot_id",
+      "token"
+    ],
+    "receipt": "host_accepted is unknown, never platform confirmed",
+    "generation": "reconnect invalidates old connection; durable host sends deduplicate ID"
+  },
+  "migration": "schema9/10/11 explicit copy migration; schema12 additive administration tables under one transaction; roll back whole data directory with matching release",
+  "budgets": {
+    "model_context_tokens": 1048576,
+    "model_max_output_tokens": 393216,
+    "daily_target_tokens": 262144,
+    "output_tokens": {
+      "chat": 8192,
+      "extract": 32768,
+      "summary": 16384
+    },
+    "wire": "product owns original inline bytes; final serialized Responses JSON <= configured 40MiB (hard 48MiB); no Files or silent image replacement",
+    "configuration_upgrade": "version4 additive; retain old custom values; missing stage outputs inherit old max_tokens; rollback whole pre-upgrade state with matching code"
+  }
+}

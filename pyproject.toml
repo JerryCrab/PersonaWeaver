@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "personaweaver"
+version = "4.0.1"
+requires-python = ">=3.11"
+dependencies = ["websockets==16.1.1"]
+
+[project.scripts]
+personaweaver = "DeepSeekRP.personaweaver.__main__:main"
+
+[tool.setuptools]
+packages = ["DeepSeekRP", "DeepSeekRP.personaweaver", "DeepSeekRP.adapters", "DeepSeekRP.adapters.web", "DeepSeekRP.adapters.napcat", "DeepSeekRP.adapters.olivos", "DeepSeekRP.infrastructure", "DeepSeekRP.infrastructure.persistence"]
+package-dir = {DeepSeekRP = "."}
+
+[tool.setuptools.package-data]
+DeepSeekRP = ["README.md", "CONTRIBUTING.md", "docs/*.md", "scripts/verify_migration.py", "personaweaver/*.sql", "personaweaver/*.json", "adapters/web/static/*", "agent_runtime/profiles/product.ts", "agent_runtime/plugins/product.ts", "agent_runtime/plugins/retirement.ts", "agent_runtime/plugins/budget.ts", "agent_runtime/plugins/summary.ts", "agent_runtime/plugins/rotation-tail.ts", "agent_runtime/plugins/history.ts", "agent_runtime/plugins/limits.ts", "agent_runtime/plugins/original-image.ts", "agent_runtime/plugins/context-payload.ts", "agent_runtime/plugins/request-evidence.ts", "agent_runtime/contracts/product-tools.json", "agent_runtime/contracts/product-ipc.json", "agent_runtime/scripts/product-driver.ts", "agent_runtime/scripts/driver-observation.ts", "agent_runtime/runtime-lock.json", "agent_runtime/product-lock.json", "agent_runtime/scripts/setup-production.mjs", "agent_runtime/package.json"]

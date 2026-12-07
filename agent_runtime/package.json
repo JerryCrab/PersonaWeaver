@@ -1,0 +1,14 @@
+{
+  "name": "@personaweaver/agent",
+  "version": "4.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.22.3"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-production.mjs",
+    "test": "node --import tsx --test tests/budget-pure.test.ts tests/history.test.ts tests/request-evidence.test.ts tests/chat-payload.test.ts",
+    "test:full": "node --import tsx --test tests/*.test.ts"
+  }
+}

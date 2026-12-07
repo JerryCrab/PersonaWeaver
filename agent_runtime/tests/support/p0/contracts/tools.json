@@ -1,0 +1,6 @@
+[
+ {"name":"send_group_message","description":"Send text to the bound group; only confirmed means platform acknowledgement.","parameters":{"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":2000}},"required":["text"],"additionalProperties":false}},
+ {"name":"request_memory_update","description":"Accept a background job, not a completed update. Fork after this turn ends.","parameters":{"type":"object","properties":{"kind":{"type":"string","enum":["person","knowledge"]},"instruction":{"type":"string","maxLength":2000}},"required":["kind","instruction"],"additionalProperties":false}},
+ {"name":"read_memory","description":"Read memory in the bound scope.","parameters":{"type":"object","properties":{},"additionalProperties":false}},
+ {"name":"apply_memory","description":"Apply a mock revision in the authorized extraction phase.","parameters":{"type":"object","properties":{"kind":{"type":"string","enum":["event","person","knowledge"]},"expected_revision":{"type":"integer","minimum":0},"text":{"type":"string","maxLength":4000}},"required":["kind","expected_revision","text"],"additionalProperties":false}}
+]

@@ -1,0 +1,31 @@
+{
+  "route": "https://provider.example.invalid/v1",
+  "model": "deepseek-flash",
+  "protocol": "Responses",
+  "layer": "direct HTTP; dsh integration separately required",
+  "records": [
+    {
+      "probe": "files_upload_vision_with_model",
+      "protocol": "OpenAI Responses / Files multipart",
+      "method": "POST",
+      "endpoint_path": "/v1/files",
+      "content_type": "multipart/form-data; boundary=pw-p0-synthetic-file",
+      "status": 400,
+      "error_body_redacted": {
+        "error": {
+          "code": "",
+          "message": "Model name not specified, model name cannot be empty (request id: 202612021042545872794278268d9d6wtZti06v)",
+          "type": "new_api_error"
+        }
+      },
+      "multipart_fields": {
+        "purpose": "vision",
+        "filename": "synthetic.png",
+        "file_media_type": "image/png",
+        "file_bytes": 1189,
+        "model": "deepseek-flash"
+      },
+      "nonstandard_parameter_diagnostic": true
+    }
+  ]
+}

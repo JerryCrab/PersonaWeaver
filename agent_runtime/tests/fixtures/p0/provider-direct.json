@@ -1,0 +1,165 @@
+{
+  "route": "https://provider.example.invalid/v1",
+  "model": "deepseek-flash",
+  "protocol": "Responses",
+  "layer": "direct HTTP; dsh integration separately required",
+  "records": [
+    {
+      "probe": "tool",
+      "status": 200,
+      "usage": {
+        "input_tokens": 310,
+        "input_tokens_details": {
+          "cached_tokens": 0
+        },
+        "output_tokens": 40,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 350
+      },
+      "output": [
+        {
+          "type": "function_call",
+          "id": "9c8367cb-1da1-4fcc-90ca-ad2830c86d56",
+          "status": "completed",
+          "arguments": "{\"number\": 7}",
+          "call_id": "call_00_ET_kwsoumzpRQwXWKksiKmE5089",
+          "name": "probe_echo"
+        }
+      ],
+      "id": "51b113d5-7d2c-4b79-8204-9ca421faf6e6"
+    },
+    {
+      "probe": "tool_reasoning_replay",
+      "status": 200,
+      "usage": {
+        "input_tokens": 366,
+        "input_tokens_details": {
+          "cached_tokens": 128
+        },
+        "output_tokens": 23,
+        "output_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "total_tokens": 389
+      },
+      "output": [
+        {
+          "type": "message",
+          "id": "1601502f-1cb7-4bfb-a106-70f0c22f9208",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "annotations": [],
+              "logprobs": [],
+              "text": "The tool returned `{\"number\": 7}` — the call succeeded and echoed back the value 7."
+            }
+          ],
+          "phase": "final_answer",
+          "role": "assistant"
+        }
+      ],
+      "id": "f013e434-3f9d-4223-97d0-21d594aa6ace"
+    },
+    {
+      "probe": "image",
+      "status": 200,
+      "usage": {
+        "input_tokens": 223,
+        "input_tokens_details": {
+          "cached_tokens": 0
+        },
+        "output_tokens": 172,
+        "output_tokens_details": {
+          "reasoning_tokens": 138
+        },
+        "total_tokens": 395
+      },
+      "output": [
+        {
+          "type": "reasoning",
+          "id": "f026e0bc-b204-4ecf-8602-ed9779148423",
+          "status": "completed",
+          "content": [
+            {
+              "type": "reasoning_text",
+              "text": "1.  **Analyze the Request:** The user wants to know the names of the two colored shapes and their positions in the provided image.\n2.  **Examine the Image:**\n    *   There is a red shape in the top-left area. It has four equal sides and four right angles. It's a square.\n    *   There is a blue shape in the bottom-right area. It's perfectly round. It's a circle.\n3.  **Determine Positions:**\n    *   Red square: Top left.\n    *   Blue circle: Bottom right.\n4.  **Format the Output:** State the shape, color, and position clearly as requested."
+            }
+          ],
+          "summary": [],
+          "encrypted_content": "f2e13f0a-4f8e-4af9-bea4-0f89b4c0dde4-0"
+        },
+        {
+          "type": "message",
+          "id": "bd328149-77ff-4c40-ad58-af56bb8500db",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "annotations": [],
+              "logprobs": [],
+              "text": "Based on the image provided:\n\n*   **Red square**: Located in the **top-left**.\n*   **Blue circle**: Located in the **bottom-right**."
+            }
+          ],
+          "phase": "final_answer",
+          "role": "assistant"
+        }
+      ],
+      "id": "f2e13f0a-4f8e-4af9-bea4-0f89b4c0dde4"
+    },
+    {
+      "probe": "image_followup",
+      "status": 200,
+      "usage": {
+        "input_tokens": 275,
+        "input_tokens_details": {
+          "cached_tokens": 128
+        },
+        "output_tokens": 165,
+        "output_tokens_details": {
+          "reasoning_tokens": 160
+        },
+        "total_tokens": 440
+      },
+      "output": [
+        {
+          "type": "reasoning",
+          "id": "d1743a4f-5186-4500-bdd7-f045120fc29b",
+          "status": "completed",
+          "content": [
+            {
+              "type": "reasoning_text",
+              "text": "1.  **Analyze the Request:** The user is asking for the color and shape of the object in the lower right corner, *without* looking at a new picture (referring back to the previous image).\n2.  **Recall the Previous Image:** I need to access the memory of the image provided in the first turn.\n    *   Image description: A red square top-left, a blue circle bottom-right.\n3.  **Extract Specific Information:** Focus on the \"lower right\" position.\n    *   Position: Lower right.\n    *   Object: Circle.\n    *   Color: Blue.\n4.  **Formulate the Answer:** Combine the extracted information directly into a clear, concise sentence.\n    *   \"A blue circle.\" (or something similar)."
+            }
+          ],
+          "summary": [],
+          "encrypted_content": "dc8c4c62-8542-43d0-a0eb-9cdb4e7dc0f1-0"
+        },
+        {
+          "type": "message",
+          "id": "6ba1051f-60bf-4a34-bf7b-c7cce024b468",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "annotations": [],
+              "logprobs": [],
+              "text": "A blue circle."
+            }
+          ],
+          "phase": "final_answer",
+          "role": "assistant"
+        }
+      ],
+      "id": "dc8c4c62-8542-43d0-a0eb-9cdb4e7dc0f1"
+    },
+    {
+      "probe": "files_upload",
+      "status": 400,
+      "error_type": "new_api_error",
+      "error_code": ""
+    }
+  ]
+}

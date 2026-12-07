@@ -1,0 +1,4 @@
+# Complete allowlisted tree; no stock base/sdk bundle is composed.
+- insert:
+    - id: personaweaver-p0-launcher
+      name: ./mock-app.ts

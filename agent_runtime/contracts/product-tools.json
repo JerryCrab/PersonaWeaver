@@ -1,0 +1,534 @@
+[
+  {
+    "name": "send_group_message",
+    "description": "Send one text message or an ordered batch of 1–5 messages. Ordinary send only needs text. reply_to_message_id and responding_to_ids are optional. Inspect every item receipt; only confirmed means platform acknowledgement. Never resend unknown/executed items. Host acceptance is not platform confirmation.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "reply_to_message_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Optional explicit quote/reply to an input message ID; omit for ordinary text."
+        },
+        "responding_to_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Optional input message IDs explicitly answered; NOT user IDs and does NOT create mentions. Omit for ordinary text; the current executing input is associated implicitly."
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "reply_to_message_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Optional explicit quote/reply to an input message ID; omit for ordinary text."
+              },
+              "responding_to_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "maxItems": 50,
+                "uniqueItems": true,
+                "description": "Optional input message IDs explicitly answered; NOT user IDs and does NOT create mentions. Omit for ordinary text; the current executing input is associated implicitly."
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ],
+          "not": {
+            "required": [
+              "messages"
+            ]
+          }
+        },
+        {
+          "required": [
+            "messages"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "text"
+                ]
+              },
+              {
+                "required": [
+                  "reply_to_message_id"
+                ]
+              },
+              {
+                "required": [
+                  "responding_to_ids"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "request_memory_update",
+    "description": "Request a background memory update. The returned job state is not completion.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "person",
+            "knowledge"
+          ]
+        },
+        "instruction": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "target_person_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "instruction"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "read_memory",
+    "description": "Read a bounded page or one memory in the bound scope.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "event",
+            "profile",
+            "knowledge"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "apply_event_memory",
+    "description": "Only callable in the event memory extraction stage by an extraction child. Main sessions and all other stages MUST NOT call this tool. Complete schema for event memory apply/delete/merge; read first, revision CAS, preserve history. Authorization failures have no write/outbox/commit effect.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "apply",
+            "delete",
+            "merge"
+          ],
+          "default": "apply",
+          "description": "apply: value required, complete replacement. delete: omit value and sources, revoke existing target. merge (event only): value and sources required; atomic source retirement and target write."
+        },
+        "value": {
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "period_start": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "ISO date or datetime; start <= end, comparable timezone forms."
+            },
+            "period_end": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "participants": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "maxItems": 100,
+              "default": []
+            },
+            "keywords": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "maxItems": 20,
+              "default": []
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "maxItems": 200,
+              "default": [],
+              "description": "Structured JSON objects; no evidence/source-reference fields at any nesting level."
+            },
+            "extraction_status": {
+              "type": "string",
+              "enum": [
+                "complete",
+                "partial",
+                "failed"
+              ],
+              "default": "complete"
+            },
+            "memory_status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "deleted"
+              ],
+              "default": "active"
+            }
+          },
+          "required": [
+            "summary",
+            "period_start",
+            "period_end"
+          ],
+          "additionalProperties": false,
+          "description": "Required for apply/merge; omit for delete. Complete writable content with defaults shown below. Never omit existing profile/knowledge entry IDs; retain revoked history."
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "expected_revision": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "expected_revision"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Required only for merge: distinct event targets excluding destination; read all revisions first. Not provenance."
+        }
+      },
+      "required": [
+        "id",
+        "expected_revision"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "apply_profile_memory",
+    "description": "Only callable in the profile memory extraction stage by an extraction child. Main sessions and all other stages MUST NOT call this tool. Complete schema for profile memory apply/delete; read first, revision CAS, preserve history. Authorization failures have no write/outbox/commit effect.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "apply",
+            "delete"
+          ],
+          "default": "apply",
+          "description": "apply: value required, complete replacement. delete: omit value and sources, revoke existing target. merge (event only): value and sources required; atomic source retirement and target write."
+        },
+        "value": {
+          "type": "object",
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entry_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Optional only for a new entry; default generated UUID. Supply stable ID for retries and preserve all existing IDs."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "disputed",
+                      "superseded",
+                      "revoked"
+                    ],
+                    "default": "active"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "identity",
+                      "preference",
+                      "communication_style",
+                      "ongoing_activity",
+                      "alias",
+                      "preferred_address"
+                    ]
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "self_report",
+                      "observation",
+                      "attributed"
+                    ]
+                  },
+                  "in_current": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "category",
+                  "text",
+                  "basis"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 1000
+            },
+            "display_name": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Optional; default retains current display name."
+            },
+            "clear_legacy": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "entries"
+          ],
+          "additionalProperties": false,
+          "description": "Required for apply/merge; omit for delete. Complete writable content with defaults shown below. Never omit existing profile/knowledge entry IDs; retain revoked history."
+        }
+      },
+      "required": [
+        "id",
+        "expected_revision"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "apply_knowledge_memory",
+    "description": "Only callable in the knowledge memory extraction stage by an extraction child. Main sessions and all other stages MUST NOT call this tool. Complete schema for knowledge memory apply/delete; read first, revision CAS, preserve history. Authorization failures have no write/outbox/commit effect.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "enum": [
+            "scope"
+          ]
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "apply",
+            "delete"
+          ],
+          "default": "apply",
+          "description": "apply: value required, complete replacement. delete: omit value and sources, revoke existing target. merge (event only): value and sources required; atomic source retirement and target write."
+        },
+        "value": {
+          "type": "object",
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entry_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Optional only for a new entry; default generated UUID. Supply stable ID for retries and preserve all existing IDs."
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "disputed",
+                      "superseded",
+                      "revoked"
+                    ],
+                    "default": "active"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "group_agreement",
+                      "term_definition",
+                      "capability",
+                      "procedure_experience",
+                      "external_claim"
+                    ]
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "agreement",
+                      "definition",
+                      "reported"
+                    ]
+                  },
+                  "keywords": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "maxItems": 20,
+                    "default": []
+                  }
+                },
+                "required": [
+                  "category",
+                  "text",
+                  "basis"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 1000
+            }
+          },
+          "required": [
+            "entries"
+          ],
+          "additionalProperties": false,
+          "description": "Required for apply/merge; omit for delete. Complete writable content with defaults shown below. Never omit existing profile/knowledge entry IDs; retain revoked history."
+        }
+      },
+      "required": [
+        "id",
+        "expected_revision"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "complete_memory_stage",
+    "description": "Close the current extraction stage after confirmed commits, or explicitly report no_change. Does not send to the group.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "committed",
+            "no_change"
+          ]
+        }
+      },
+      "required": [
+        "outcome"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

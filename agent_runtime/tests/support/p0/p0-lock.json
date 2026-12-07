@@ -1,0 +1,9 @@
+{
+  "profiles/p0.ts": "1908fbd2eb65dc0778c0dd03fde5fa3f878e34558b378fac5bde067b1db856c4",
+  "contracts/tools.json": "379d4e1ac27ca1ee0ef642e32b8f0df861acfb4d2766300e0ec0d31b6042cb73",
+  "requirements-p0.lock": "e6ef22002079a7821a57de9a2f0f5fd521b9c83b754871a14c26c358a543087b",
+  "package.json": "b8f46877f55830305be819f23db5dc02924348fed5dfec6781e5e2092c41d243",
+  "launcher/cordis.patch.yml": "d52f134a5ac08214a5dd96129ebd9f1622bcf323058080ae54fef6010f8a4eaa",
+  "launcher/mock-app.ts": "4d52928e68c14267e3db83b57e7c60bda8093d36f9e256a0292ea487318e57e0",
+  "scripts/install-launcher.mjs": "4713129165614dc4bdf2d555f8a0256b53ab07a1f9b2a1e4c96b14b6f660cdf8"
+}

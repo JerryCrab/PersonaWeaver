@@ -1,0 +1,21 @@
+{
+  "version": "4.0.1",
+  "schema": 12,
+  "sha256": {
+    "profiles/product.ts": "d774c5125207dd6d93002ef837c48e81f142e14807bb72cc3050595c67d0c79e",
+    "plugins/product.ts": "83d0547c9949189645b162f7ca1f884a2ee033c0e8f4c494016323ee3ad6da3d",
+    "plugins/retirement.ts": "2702040728502c902c9fddd279dca1f22649a1a67543230d8a0beb575b0c934d",
+    "contracts/product-tools.json": "2a6fabf645119a9879942104975b92b3a26ecd5d96e94f02abf2e6a960ba152b",
+    "scripts/product-driver.ts": "1521a99d174bf45831a7bafa99fcaec1b7286e34a1d2fb966fe9e48e451d603b",
+    "plugins/summary.ts": "357eb953cbd4df85e9339d8eb190f80dbc19234be4650b02dea2a7b7c2f7f326",
+    "plugins/rotation-tail.ts": "a80560905c8c6db87e08da5a76bd95b6ef6624e0f35bcdb9c4ccad412fd0cd29",
+    "plugins/budget.ts": "fdba4cc94ec9ea41ca4479b2cf26c18a06c6bb3a2c94a4e68fe901767c6e3394",
+    "plugins/history.ts": "4170fbf4f72018ccedafc82de70fcffcc0238b200bd3c37ffeb938563c434162",
+    "contracts/product-ipc.json": "8e746d109b2c43d0020b1e3097cfec05667a486d8da81ac33514fe9829877985",
+    "plugins/limits.ts": "92267ab8594cf3eac9d8011455e7de5ffb0ef0a9503289340992eaea4c6fc109",
+    "plugins/original-image.ts": "892aad99fa6d4d4d2d19ec8ea87fdae1d28e30baebeef36324a0fe44b6a7a4e7",
+    "plugins/context-payload.ts": "2570e4a96332c31d490d01fe94a3e802e22af7d7c854051c931ebe58b43bf9b7",
+    "plugins/request-evidence.ts": "ca172382fc0cfb8f64faf7df74073201a21296fca16a1483b45b63067f7f270a",
+    "scripts/driver-observation.ts": "c73f9ce5b21916b35e1201629130ef1ac120bb2e62b696d983d833ca774243b2"
+  }
+}

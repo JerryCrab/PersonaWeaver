@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "domain": {
+    "transport": "loopback HTTP POST /v1/domain; Bearer token from process environment; 65536 byte limit; 10 second client deadline",
+    "request": ["version", "session", "operation_id", "method", "args"],
+    "response": {"success": ["ok=true", "result"], "error": ["ok=false", "error"]},
+    "authority": "Python creates session->scope/role/phase/generation bindings out of band. TS guard is additional enforcement. Model cannot set authority.",
+    "acceptance": "request_memory_update accepted/job_id != committed; complete current turn before fork",
+    "recovery": "same operation_id and same payload returns saved result; conflicting payload rejected; session bindings must be restored by manager before reuse"
+  },
+  "host": {
+    "transport": "P0 in-process serializable contract fixture; production transport deferred to P1",
+    "handshake": ["version=1", "authenticated", "bot bindings", "capabilities", "connection generation"],
+    "ingress": ["ingress_id", "scope", "bot", "message_id", "sender", "timestamp", "segments"],
+    "delivery": ["delivery_id", "bot", "group", "text", "generation"],
+    "receipt": ["host_accepted", "status=confirmed|unknown|failed", "message_id when confirmed"],
+    "lifetime": "bot sender outlives individual events; host save/reload must not own or stop Python/dsh; reconnect invalidates old generation",
+    "propagation": "normal observation block=false; no waiting on LLM",
+    "limits": "P0 in-memory fixture has no durable host outbox, heartbeat, reconnect loop or bounded queues; production acceptance guarantee not implemented"
+  }
+}
