@@ -42,6 +42,7 @@ class Prompts:
             bindings=[dict(r) for r in c.execute('SELECT owner,versions_json FROM prompt_bindings ORDER BY rowid DESC LIMIT 200')]
         for item in items:
             item['effect']='仅保留旧模板，新合同使用context_protocol' if item['name']=='system_rules' else '新 epoch' if item['name'] in EPOCH else '新任务/新操作首次使用；重试沿用冻结版本'
+            item['default_text']=DEFAULTS[item['name']]
             item['variables']=[]
             item['contract_version']=3
             item['contract_review_required']=item['text']!=DEFAULTS[item['name']]

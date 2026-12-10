@@ -134,7 +134,7 @@ export async function prompts(root, heading) {
   const snapshot = await api("/api/prompts");
   root.append(
     el("p", {
-      text: "纯文字模板，无插值变量。人格字段在“机器人核心人格”编辑。固定九工具 schema、领域校验和阶段权限不能通过模板修改。已保存版本只用于新 epoch/新任务/新操作；在途与重试保持已绑定版本。",
+      text: "纯文字模板，无插值变量。人格字段在“机器人核心人格”编辑。固定十工具 schema、领域校验和阶段权限不能通过模板修改。已保存版本只用于新 epoch/新任务/新操作；在途与重试保持已绑定版本。",
     }),
   );
   for (const item of snapshot.items) {
@@ -143,6 +143,7 @@ export async function prompts(root, heading) {
       rows: 8,
       value: item.text,
     });
+    const status = el("p", {role: "status"});
     root.append(
       el(
         "section",
@@ -151,6 +152,17 @@ export async function prompts(root, heading) {
         el("p", { text: `已保存版本 ${item.revision} · ${item.effect}` }),
         ...(item.contract_review_required ? [el("p", { role:"alert", text:item.contract_notice })] : []),
         edit,
+        el("p", {text: "恢复默认会替换此编辑框内容（包括未保存草稿），不会立即保存；默认来自当前安装版本。"}),
+        el("button", {
+          text: "恢复默认 " + item.name,
+          onclick: () => {
+            if (edit.value !== item.text && edit.value !== item.default_text &&
+                !confirm("恢复默认将替换 " + item.name + " 的未保存草稿，是否继续？")) return;
+            edit.value = item.default_text;
+            status.textContent = "已载入默认，点击保存后生效";
+          },
+        }),
+        status,
         el("button", {
           text: "保存 " + item.name,
           onclick: safe(async () => {
