@@ -142,7 +142,14 @@ class RotationTests(p3.P3RuntimeTests):
         from unittest.mock import patch
         self.summary_provider();base=self.provider.tool_probe
         writes=['apply_event_memory','apply_profile_memory','apply_knowledge_memory','send_group_message']
+        evolution_requests=[]
         def probe(body,task,pos,name,args):
+            # A recovered summary result is reused; only the newly enabled evolution may request a model.
+            last=next((m for m in reversed(body['input']) if m.get('role')=='user'),{})
+            if typed_message(last,{'persona_evolution_task'}):
+                value=next(json.loads(b['text']) for b in last['content'] if b.get('type')=='input_text')
+                evolution_requests.append(body)
+                return 'apply_persona_evolution',dict(expected_revision=value['data']['persona']['revision'],operations=[])
             name,args=base(body,task,pos,name,args)
             marker=next((i for i,m in reversed(list(enumerate(body['input']))) if typed_message(m,{'summary_task'})),None)
             if marker is not None:
@@ -165,8 +172,13 @@ class RotationTests(p3.P3RuntimeTests):
             self.assertIn('required_phase='+kind,wire)
         self.assertIn('actual_phase=summary',wire);self.assertIn('summary_cannot_send',wire)
         count=len(self.provider.calls);self.app.jobs.retry(job);self.app.jobs.run(job)
-        self.assertEqual(self.app.jobs.get(job)['status'],'complete');self.assertEqual(len(self.provider.calls),count)
+        self.assertEqual(self.app.jobs.get(job)['status'],'complete')
+        self.assertEqual(len(self.provider.calls),count+1)
+        self.assertEqual(evolution_requests,self.provider.calls[count:])
+        # Exactly one evolution request, no repeated summary request and no continuation after its tool.
         with self.app.db.transaction(read_only=True) as c:
+            self.assertEqual(c.execute('SELECT status FROM persona_evolutions WHERE job_id=?',(job,)).fetchone()[0],'no_change')
+            self.assertEqual(c.execute('SELECT count(*) FROM conversation_summaries').fetchone()[0],1)
             self.assertEqual(c.execute('SELECT count(*) FROM extraction_commits').fetchone()[0],2)
             self.assertEqual(c.execute('SELECT count(*) FROM deliveries').fetchone()[0],0)
 

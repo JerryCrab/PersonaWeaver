@@ -1,4 +1,4 @@
-CONTEXT_VERSION = 3  # T21：聊天正文白名单、输入身份仅source；旧epoch需显式停机重置。
+CONTEXT_VERSION = 5  # v4.0.3：十工具与记忆合同v2，旧epoch需显式停机重置。
 """新epoch可信首部；不把旧总结或实时全局身份拼到旧head。"""
 import json
 from .storage import encode

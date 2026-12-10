@@ -29,6 +29,9 @@ def export(app, bot, sections):
                 source_bot=bot,
                 revision=row["revision"],
                 value=json.loads(row["value_json"]),
+                structure=json.loads(c.execute("SELECT structure_json FROM persona_structures WHERE bot_id=? AND revision=?",(bot,row["revision"])).fetchone()[0]),
+                history=[dict(r) for r in c.execute("SELECT * FROM persona_structures WHERE bot_id=? ORDER BY revision",(bot,))],
+                archives=[json.loads(r[0]) for r in c.execute("SELECT archive_json FROM persona_import_archives WHERE bot_id=?",(bot,))],
             )
         if "prompts" in sections:
             parts["prompts"] = [
@@ -38,7 +41,7 @@ def export(app, bot, sections):
                 )
             ]
         return dict(
-            format_version=1, product_version="4.0.1", exported_at=now(), sections=parts
+            format_version=1, product_version="4.0.3", exported_at=now(), sections=parts
         )
 
 
@@ -114,17 +117,10 @@ def apply(app, body):
                         ),
                     )
             if "persona" in body["sections"]:
-                revision = revisions["persona"] + 1
-                value = encode(parts["persona"]["value"])
-                bot = body["bot_id"]
-                c.execute(
-                    "UPDATE bot_personas SET revision=?,value_json=?,updated_at=? WHERE bot_id=?",
-                    (revision, value, now(), bot),
-                )
-                c.execute(
-                    "INSERT INTO persona_versions VALUES(?,?,?,?)",
-                    (bot, revision, value, now()),
-                )
+                from .persona_history import commit
+                p=parts['persona'];bot=body['bot_id']
+                commit(c,bot,p['value'],revisions['persona'],source='import',restored=p.get('structure'))
+                c.execute('INSERT INTO persona_import_archives VALUES(?,?,?,?)',(operation,bot,encode(p),now()))
             if "config" in body["sections"]:
                 for row in c.execute("SELECT scope FROM scopes").fetchall():
                     reset_scope(c, row[0], "asset_configuration_import")

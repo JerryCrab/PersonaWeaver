@@ -34,7 +34,9 @@ class Rotations:
         reason='model_request_body_estimate_exceeded' if request_bytes>cfg['media']['request_body_bytes'] else 'context_image_budget_exceeded' if count>limits['media_count'] or size>limits['media_bytes'] else 'hard_watermark'
         with self.db.transaction() as c:
             c.execute('INSERT INTO scope_pressure VALUES(?,?,?,?,?) ON CONFLICT(scope) DO UPDATE SET status=excluded.status,metrics_json=excluded.metrics_json,reason=excluded.reason,updated_at=excluded.updated_at',(row['scope'],'blocked' if hard else 'soft' if soft else 'normal',encode(dict(tokens=tokens,media_count=count,media_bytes=size,estimated_request_bytes=request_bytes)),reason if hard else '',now()))
-        if soft and not single_input_too_large:
+        baseline_soft=(metrics['measurement']['totalTokens']+reserve(cfg)>target(cfg)*limits['soft_percent']/100 or metrics['media']['count']>limits['media_count']*.6 or metrics['media']['bytes']>limits['media_bytes']*.6 or metrics.get('estimated_request_bytes',65536)>cfg['media']['request_body_bytes']*.75)
+        defer_media=len(media)>cfg['media']['describe_threshold'] and not baseline_soft and not hard
+        if soft and not single_input_too_large and not defer_media:
             try:self.trigger(row['session_id'])
             except ValueError:pass # 尚无完整会话时单条超限明确失败，不能制造空快照任务。
         return 'single_input_too_large' if single_input_too_large else 'hard_watermark' if hard else None
@@ -75,6 +77,9 @@ class Rotations:
             c.execute("UPDATE rotations SET status='preparing' WHERE job_id=?",(job_id,))
             summary=c.execute('SELECT * FROM conversation_summaries WHERE job_id=?',(job_id,)).fetchone()
             if not summary:raise Conflict('rotation_requires_saved_summary')
+            evolution=c.execute('SELECT status FROM persona_evolutions WHERE job_id=?',(job_id,)).fetchone()
+            from .evolution import TERMINAL
+            if evolution and evolution[0] not in TERMINAL:raise Conflict('rotation_requires_evolution_terminal')
             self.app.personas.freeze(task['new_session'],row['bot_id'],c,environment=row)
         dsh=self.app._ensure_dsh()
         try:
@@ -109,6 +114,8 @@ class Rotations:
                 c.execute("UPDATE recall_loads SET status='superseded' WHERE session_id=? AND status='active'",(task['old_session'],))
                 c.execute("UPDATE rotations SET status='complete',error='' WHERE job_id=?",(job_id,))
                 c.execute('DELETE FROM scope_pressure WHERE scope=?',(row['scope'],))
+                c.execute("INSERT OR IGNORE INTO media_cleanup VALUES(?,'pending','')",(task['old_session'],))
+            self.app.collect_media()
         except Exception as error:
             # 不回滚 dsh 写入。保留候选/seed，显式重试先查询持久 checkpoint。
             with self.db.transaction() as c:
@@ -122,6 +129,7 @@ class Rotations:
             row=c.execute('SELECT * FROM scopes WHERE scope=?',(task['scope'],)).fetchone()
             if row['session_id']!=task['old_session'] or row['generation']!=task['old_generation']:raise Conflict('stale_rotation')
             # 失败候选绝不直接用于 CAS；从固定 S/E、当前依赖重建新的候选。
+            c.execute("INSERT OR IGNORE INTO media_cleanup VALUES(?,'pending','')",(task['new_session'],))
             candidate='pw-'+uuid.uuid4().hex
             self.app.personas.freeze(candidate,row['bot_id'],c,environment=row)
             c.execute("UPDATE rotations SET status='ready',new_session=?,seed_json=NULL,error='' WHERE job_id=?",(candidate,job_id))

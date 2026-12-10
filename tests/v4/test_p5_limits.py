@@ -122,13 +122,13 @@ class SlowProvider(BaseHTTPRequestHandler):
   except (BrokenPipeError,ConnectionResetError):pass
 
 class DeadlineTests(unittest.TestCase):
- def run_case(self,delay,steps,deadline,expected,send=False,short_rpc=False,send_delay=0):
+ def run_case(self,delay,steps,deadline,expected,send=False,short_rpc=False,send_delay=0,cancel_grace=1):
   with tempfile.TemporaryDirectory() as tmp,patch.dict('os.environ',{'PW_TEST_KEY':'synthetic'}),patch.object(Application,'_schedule',lambda self:None):
    provider=ThreadingHTTPServer(('127.0.0.1',0),SlowProvider);provider.calls=[];provider.delay=delay;provider.steps=steps;provider.send_first=send
    thread=threading.Thread(target=provider.serve_forever,daemon=True);thread.start();app=Application(tmp,NODE)
    try:
     cfg=app.config.snapshot();v=cfg['value'];v['model'].update(base_url=f'http://127.0.0.1:{provider.server_port}/v1',api_key_env='PW_TEST_KEY',id='synthetic')
-    v['execution'].update(stream_idle_seconds=1,chat_deadline_seconds=deadline,extract_deadline_seconds=deadline,summary_deadline_seconds=deadline,cancel_grace_seconds=1)
+    v['execution'].update(stream_idle_seconds=1,chat_deadline_seconds=deadline,extract_deadline_seconds=deadline,summary_deadline_seconds=deadline,cancel_grace_seconds=cancel_grace)
     v['enabled']=send
     app.config.update(v,cfg['revision']);row=app.control.configure_scope('b','group','g','napcat' if send else 'test',True)
     sends=[];send_finished=threading.Event()
@@ -153,6 +153,7 @@ class DeadlineTests(unittest.TestCase):
     elapsed=time.monotonic()-start
     with app.db.transaction(read_only=True) as db:state=dict(db.execute('SELECT * FROM inputs WHERE seq=?',(seq,)).fetchone())
     if send_delay:self.assertTrue(send_finished.is_set(),'scope ownership released before domain tool settled')
+    if 0<send_delay<5:self.assertIsNone(app.dsh.process.poll(),'cooperative cancellation must not kill the driver')
     self.assertEqual(state['status'],expected,state);self.assertLess(elapsed,20)
     self.assertEqual(len(provider.calls),2 if send and not send_delay else 1)
     if expected!='complete':
@@ -178,7 +179,11 @@ class DeadlineTests(unittest.TestCase):
  def test_total_deadline_even_with_progress(self):self.run_case(.2,20,1,'uncertain')
 
  def test_forced_exit_drains_domain_and_fences_late_requests(self):self.run_case(.2,20,1,'uncertain',send=True,send_delay=5)
- def test_cancel_during_tool_waits_for_domain_settlement(self):self.run_case(.2,20,1,'uncertain',send=True,send_delay=1.5)
+ def test_cancel_during_tool_waits_for_domain_settlement(self):
+  # Keep the model deadline at 1s, but allow cold driver dispatch and the 1.5s
+  # domain operation to settle before the independent host RPC fallback.
+  # The forced-exit test above deliberately retains its 1s cancellation grace.
+  self.run_case(.2,20,1,'uncertain',send=True,send_delay=1.5,cancel_grace=5)
  def test_idle_after_tool_send_preserves_unknown_and_no_replay(self):self.run_case(2,1,5,'uncertain',send=True)
 
 class TransportTests(unittest.IsolatedAsyncioTestCase):

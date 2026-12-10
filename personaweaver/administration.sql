@@ -94,3 +94,26 @@ CREATE INDEX IF NOT EXISTS model_requests_session ON model_requests(session_id);
 CREATE TABLE IF NOT EXISTS observation_events(session_id TEXT NOT NULL,seq INTEGER NOT NULL,type TEXT NOT NULL,turn INTEGER,step INTEGER,call_id TEXT,time TEXT,PRIMARY KEY(session_id,seq));
 CREATE TABLE IF NOT EXISTS observation_surfaces(session_id TEXT PRIMARY KEY,value_json TEXT NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS asset_imports(operation_id TEXT PRIMARY KEY,fingerprint TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT NOT NULL);
+
+-- V4.0.2 additive feature schema, no existing memory rows are rewritten.
+CREATE TABLE IF NOT EXISTS memory_write_attempts (
+ seq INTEGER PRIMARY KEY, job_id TEXT NOT NULL, phase TEXT NOT NULL,
+ operation_id TEXT NOT NULL, method TEXT NOT NULL, target TEXT NOT NULL,
+ error TEXT NOT NULL, resolved INTEGER NOT NULL, created_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS card_draws(operation_id TEXT PRIMARY KEY,session_id TEXT NOT NULL,fingerprint TEXT NOT NULL,result_json TEXT NOT NULL,created_at TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS media_cleanup(session_id TEXT PRIMARY KEY,status TEXT NOT NULL,error TEXT NOT NULL);
+
+-- V4.0.3: original persona_versions remain immutable, stable identities are additive.
+CREATE TABLE IF NOT EXISTS persona_structures (
+ bot_id TEXT NOT NULL, revision INTEGER NOT NULL, structure_json TEXT NOT NULL,
+ source TEXT NOT NULL, parent_revision INTEGER, operations_json TEXT NOT NULL,
+ job_id TEXT, created_at TEXT NOT NULL, PRIMARY KEY(bot_id,revision));
+CREATE TABLE IF NOT EXISTS persona_evolutions (
+ job_id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, session_id TEXT NOT NULL,
+ input_revision INTEGER NOT NULL, input_json TEXT NOT NULL, cursor INTEGER,
+ prompt_json TEXT NOT NULL, status TEXT NOT NULL, operation_id TEXT,
+ fingerprint TEXT, proposal_json TEXT NOT NULL, result_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+INSERT OR IGNORE INTO schema_meta VALUES('v403_feature_version','1');
+CREATE TABLE IF NOT EXISTS persona_import_archives(operation_id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,archive_json TEXT NOT NULL,created_at TEXT NOT NULL);

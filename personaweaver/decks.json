@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "decks": [
+    {
+      "deck_id": "tarot",
+      "name": "塔罗牌",
+      "aliases": [
+        "tarot"
+      ],
+      "provenance": "牌组结构参考OlivaDiceCore的22张大阿卡纳及正逆位结构，采用通用牌名。简短释义为本项目独立编写，未复制其AGPL释义文本，不宣称与OlivaDiceCore原释义完全一致。仅作娱乐与反思提示。",
+      "cards": [
+        {
+          "card_id": "major_00",
+          "name": "愚者",
+          "orientations": {
+            "upright": "尝试新的道路，保留好奇心，也准备承担选择的结果。",
+            "reversed": "先停一步检查准备，避免只因新鲜感而仓促承诺。"
+          }
+        },
+        {
+          "card_id": "major_01",
+          "name": "魔术师",
+          "orientations": {
+            "upright": "盘点已有的技能与资源，将想法变成可验证的行动。",
+            "reversed": "检查计划与实际能力是否匹配，避免空转。"
+          }
+        },
+        {
+          "card_id": "major_02",
+          "name": "女祭司",
+          "orientations": {
+            "upright": "留意尚未说清的信息，给观察与思考留出空间。",
+            "reversed": "不要把直觉当作已经确认的事实。"
+          }
+        },
+        {
+          "card_id": "major_03",
+          "name": "皇后",
+          "orientations": {
+            "upright": "投入耐心照料，让关系或作品逐步成长。",
+            "reversed": "关注照料中的失衡，也给自己留下资源。"
+          }
+        },
+        {
+          "card_id": "major_04",
+          "name": "皇帝",
+          "orientations": {
+            "upright": "建立清晰的规则与责任，为行动提供稳定结构。",
+            "reversed": "检查规则是否过于僵硬，或责任是否无人承担。"
+          }
+        },
+        {
+          "card_id": "major_05",
+          "name": "教皇",
+          "orientations": {
+            "upright": "借助经验、传统或导师，同时理解规则的缘由。",
+            "reversed": "重新评估既有规范是否适合眼下情境。"
+          }
+        },
+        {
+          "card_id": "major_06",
+          "name": "恋人",
+          "orientations": {
+            "upright": "明确自己的价值取向，以沟通作出关系或合作中的选择。",
+            "reversed": "先处理价值冲突与沟通缺口，再作承诺。"
+          }
+        },
+        {
+          "card_id": "major_07",
+          "name": "战车",
+          "orientations": {
+            "upright": "统一目标与行动节奏，稳步推进。",
+            "reversed": "目标可能分散，先整理方向再加速。"
+          }
+        },
+        {
+          "card_id": "major_08",
+          "name": "力量",
+          "orientations": {
+            "upright": "以耐心和温和的自制处理压力。",
+            "reversed": "注意压抑或急躁，给恢复精力留出时间。"
+          }
+        },
+        {
+          "card_id": "major_09",
+          "name": "隐者",
+          "orientations": {
+            "upright": "暂时减少干扰，独立梳理经验与方向。",
+            "reversed": "独处可能变成回避，寻找可信的交流渠道。"
+          }
+        },
+        {
+          "card_id": "major_10",
+          "name": "命运之轮",
+          "orientations": {
+            "upright": "面对环境变化，辨认可以调整的部分。",
+            "reversed": "不必控制所有变化，检查反复出现的旧模式。"
+          }
+        },
+        {
+          "card_id": "major_11",
+          "name": "正义",
+          "orientations": {
+            "upright": "比较事实与责任，作出公平且可解释的决定。",
+            "reversed": "检查遗漏的信息与偏见，重新审视责任分配。"
+          }
+        },
+        {
+          "card_id": "major_12",
+          "name": "倒吊人",
+          "orientations": {
+            "upright": "换一个角度看待停顿，重新评估投入与目标。",
+            "reversed": "停滞可能缺少明确目的，设定重新评估的时间点。"
+          }
+        },
+        {
+          "card_id": "major_13",
+          "name": "死神",
+          "orientations": {
+            "upright": "结束已经失去作用的阶段，为变化腾出空间。",
+            "reversed": "留意对结束的抗拒，循序处理必须改变的部分。"
+          }
+        },
+        {
+          "card_id": "major_14",
+          "name": "节制",
+          "orientations": {
+            "upright": "协调不同需要，通过小步调整寻找平衡。",
+            "reversed": "节奏或投入失衡，先减少冲突的安排。"
+          }
+        },
+        {
+          "card_id": "major_15",
+          "name": "恶魔",
+          "orientations": {
+            "upright": "识别欲望与依赖，重新审视束缚自己的习惯。",
+            "reversed": "尝试松开不健康的依赖，为自己建立边界。"
+          }
+        },
+        {
+          "card_id": "major_16",
+          "name": "高塔",
+          "orientations": {
+            "upright": "原有假设受到冲击，先确认事实再重建。",
+            "reversed": "可能在回避必要修正，先处理最明显的不稳因素。"
+          }
+        },
+        {
+          "card_id": "major_17",
+          "name": "星星",
+          "orientations": {
+            "upright": "从小而可行的目标中恢复希望。",
+            "reversed": "暂时缺乏信心时，把目标缩小到可完成的一步。"
+          }
+        },
+        {
+          "card_id": "major_18",
+          "name": "月亮",
+          "orientations": {
+            "upright": "承认信息仍不明确，区分感受、猜测与证据。",
+            "reversed": "混乱有机会澄清，但仍需要核实关键信息。"
+          }
+        },
+        {
+          "card_id": "major_19",
+          "name": "太阳",
+          "orientations": {
+            "upright": "分享清晰的成果，以坦诚和活力推进关系。",
+            "reversed": "期待可能过高，先认可有限但真实的进展。"
+          }
+        },
+        {
+          "card_id": "major_20",
+          "name": "审判",
+          "orientations": {
+            "upright": "回顾过去的决定，回应需要承担的责任。",
+            "reversed": "避免反复自责，把反思落实为具体修正。"
+          }
+        },
+        {
+          "card_id": "major_21",
+          "name": "世界",
+          "orientations": {
+            "upright": "确认阶段成果，整合经验并准备下一循环。",
+            "reversed": "确认未完成的环节，再决定是否进入下一阶段。"
+          }
+        }
+      ],
+      "description": "22张塔罗大阿卡纳，含正逆位与简短释义，用于娱乐与自我反思。"
+    }
+  ]
+}

@@ -34,7 +34,7 @@ def documents(c, scope):
     return result
 
 
-def retrieve(c, scope, query, limit=8, time_range=None):
+def retrieve(c, scope, query, limit=8, time_range=None, kind=None, offset=0, visible=None):
     """Rebuildable scoped lexical index; reads current rows in the same snapshot."""
     docs = documents(c, scope)
     c.execute(f'DELETE FROM memory_index_terms WHERE {WHERE}', scope)
@@ -47,6 +47,8 @@ def retrieve(c, scope, query, limit=8, time_range=None):
         for field, tokens in indexed.items():
             c.executemany('INSERT INTO memory_index_terms VALUES(?,?,?,?,?,?,?,?,?)',
                           [(*scope, token, doc['kind'], doc['id'], doc['revision'], field, NORMALIZER_VERSION) for token in tokens])
+        if visible is not None and key not in visible:continue
+        if kind is not None and doc['kind'] != kind:continue
         if time_range and doc['kind'] in ('event',):
             if content['period_end'] < time_range[0] or content['period_start'] > time_range[1]:
                 continue
@@ -54,7 +56,7 @@ def retrieve(c, scope, query, limit=8, time_range=None):
         if score:
             scores.append((score, key, doc))
     c.execute(f"UPDATE memory_index_jobs SET status='complete' WHERE {WHERE} AND status='queued'", scope)
-    return [doc for _, _, doc in sorted(scores, key=lambda x: (-x[0], x[1]))[:limit]]
+    return [doc for _, _, doc in sorted(scores, key=lambda x: (-x[0], x[1]))[offset:offset+limit]]
 
 
 class Recall:
@@ -201,3 +203,37 @@ class Recall:
                 value = json.loads(row[0]);value.update(elapsed_ms=args['elapsed_ms'],ttft_ms=args.get('ttft_ms'),usage=args.get('usage'))
                 c.execute('UPDATE request_metrics SET metadata_json=?,status=? WHERE operation_id=?', (encode(value),'complete' if args['completed'] else 'uncertain',operation))
         return {'recorded':True}
+
+
+def validate_read(args):
+    if not isinstance(args,dict) or set(args)-{'kind','id','offset','query','limit'}:
+        raise ValueError('invalid_read_parameters')
+    kind=args.get('kind')
+    if kind is not None and kind not in ('event','knowledge','profile'):raise ValueError('invalid_read_kind')
+    offset=args.get('offset',0)
+    if type(offset) is not int or not 0<=offset<=1000000:raise ValueError('invalid_read_offset')
+    if 'query' in args:
+        query=args['query']
+        if 'id' in args or kind=='profile':raise ValueError('search_excludes_profile_and_id')
+        if not isinstance(query,str) or not 1<=len(query.strip())<=2000:raise ValueError('invalid_search_query')
+        limit=args.get('limit',8)
+        if type(limit) is not int or not 1<=limit<=50:raise ValueError('invalid_search_limit')
+    elif kind is None or 'limit' in args or ('id' in args and (not isinstance(args['id'],str) or not args['id'].strip() or len(args['id'])>200)):
+        raise ValueError('invalid_read_parameters')
+
+
+def search(c, scope, args, visible=None):
+    validate_read(args)
+    limit=args.get('limit',8);offset=args.get('offset',0)
+    docs=retrieve(c,scope,args['query'].strip(),limit+1,kind=args.get('kind'),offset=offset,visible=visible)
+    items=[];budget=12000
+    for doc in docs[:limit]:
+        content=doc['content'];text=content.get('summary',content.get('text',''))
+        item=dict(kind=doc['kind'],id=doc['id'],summary=text[:400],truncated=len(text)>400)
+        if doc['kind']=='event':item.update(period_start=content['period_start'],period_end=content['period_end'])
+        else:item['category']=content['category']
+        size=len(encode(item))
+        if size>budget:break
+        items.append(item);budget-=size
+    more=len(docs)>len(items)
+    return dict(memories=items,has_more=more,next_offset=offset+len(items) if more else None,matching='lexical',pagination='live')

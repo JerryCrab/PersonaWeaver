@@ -133,7 +133,7 @@ export async function prompts(root, heading) {
   const snapshot = await api("/api/prompts");
   root.append(
     el("p", {
-      text: "纯文字模板，无插值变量。人格字段在“机器人核心人格”编辑。固定七工具 schema、领域校验和阶段权限不能通过模板修改。已保存版本只用于新 epoch/新任务/新操作；在途与重试保持已绑定版本。",
+      text: "纯文字模板，无插值变量。人格字段在“机器人核心人格”编辑。固定九工具 schema、领域校验和阶段权限不能通过模板修改。已保存版本只用于新 epoch/新任务/新操作；在途与重试保持已绑定版本。",
     }),
   );
   for (const item of snapshot.items) {
@@ -148,6 +148,7 @@ export async function prompts(root, heading) {
         { class: "card" },
         el("h2", { text: item.purpose + " · " + item.name }),
         el("p", { text: `已保存版本 ${item.revision} · ${item.effect}` }),
+        ...(item.contract_review_required ? [el("p", { role:"alert", text:item.contract_notice })] : []),
         edit,
         el("button", {
           text: "保存 " + item.name,

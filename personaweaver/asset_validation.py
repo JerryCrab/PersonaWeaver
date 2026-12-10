@@ -76,12 +76,19 @@ def validate_package(package, sections, current_config):
         p = parts["persona"]
         if (
             not isinstance(p, dict)
-            or set(p) != {"source_bot", "revision", "value"}
+            or not {"source_bot", "revision", "value"} <= set(p)
+            or set(p)-{"source_bot","revision","value","structure","history","archives"}
             or not isinstance(p["source_bot"], str)
             or type(p["revision"]) is not int
         ):
             raise ValueError("asset_persona_fields")
         persona_validate(p["value"])
+        from .persona_history import validate_structure
+        if 'structure' in p:validate_structure(p['structure'],p['value'])
+        if 'history' in p:
+            if not isinstance(p['history'],list):raise ValueError('asset_persona_history')
+            for entry in p['history']:validate_structure(__import__('json').loads(entry['structure_json']))
+        if 'archives' in p and not isinstance(p['archives'],list):raise ValueError('asset_persona_archives')
     if "prompts" in parts:
         prompts = parts["prompts"]
         if not isinstance(prompts, list) or not prompts or len(prompts) > len(DEFAULTS):

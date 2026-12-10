@@ -7,7 +7,7 @@ import shutil
 import sqlite3
 from .storage import Database
 from .config import ConfigService
-RUNTIME=('observed_messages','media_assets','input_continuations','input_turn_boundaries','extraction_reads','extraction_commits','extraction_stages','extraction_tasks','jobs','obligations','delivery_associations','delivery_receipts','send_batch_items','send_batches','deliveries','inputs','retirement_operations','control_operations','runtime_diagnostics','recall_loads','recall_batches','recall_people','recall_failures','recall_epochs','request_metrics','epoch_blocks','conversation_summaries','rotations','scope_pressure','epoch_personas','context_contracts','prompt_bindings','model_requests','observation_events','observation_surfaces','admin_sessions')
+RUNTIME=('memory_write_attempts','card_draws','media_cleanup','observed_messages','media_assets','input_continuations','input_turn_boundaries','extraction_reads','extraction_commits','extraction_stages','extraction_tasks','jobs','obligations','delivery_associations','delivery_receipts','send_batch_items','send_batches','deliveries','inputs','retirement_operations','control_operations','runtime_diagnostics','recall_loads','recall_batches','recall_people','recall_failures','recall_epochs','request_metrics','epoch_blocks','conversation_summaries','rotations','scope_pressure','epoch_personas','context_contracts','prompt_bindings','model_requests','observation_events','observation_surfaces','admin_sessions')
 def upgrade(root,backup=None):
     root=Path(root).resolve()
     with sqlite3.connect(f'file:{root / "memory.sqlite"}?mode=ro',uri=True) as c:
@@ -27,6 +27,8 @@ def upgrade(root,backup=None):
         db=Database(root/'memory.sqlite')
         from .config_switch import reset_scope
         with db.transaction() as c:
+            from .evolution import finish
+            for row in c.execute("SELECT job_id FROM persona_evolutions WHERE status IN ('pending','running')").fetchall():finish(c,row[0],'interrupted')
             for table in RUNTIME:c.execute('DELETE FROM '+table)
             for row in c.execute('SELECT scope FROM scopes').fetchall():reset_scope(c,row[0],'v401_explicit_upgrade')
             c.execute('UPDATE scopes SET enabled=0,silent=1')

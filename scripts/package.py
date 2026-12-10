@@ -7,7 +7,7 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-BRIDGE = ['requirements.txt', '__init__.py', 'main.py', 'app.json',
+BRIDGE = ['LICENSE', 'requirements.txt', '__init__.py', 'main.py', 'app.json',
           'adapters/__init__.py', 'adapters/olivos/__init__.py', 'adapters/olivos/thin.py']
 
 
@@ -15,6 +15,7 @@ def manifests(root=ROOT):
     """产品锁是 TS 资源来源；Python 资源限定类型，测试与临时文件不靠黑名单猜测。"""
     locked = json.loads((root/'agent_runtime/product-lock.json').read_text())
     agent = ['agent_runtime/'+name for name in locked['sha256']]
+    agent += ['LICENSE']
     agent += ['agent_runtime/'+name for name in ('runtime-lock.json', 'product-lock.json',
               'package.json', 'scripts/setup-production.mjs')]
     core = ['__init__.py', 'pyproject.toml', 'requirements.txt', 'README.md', 'CONTRIBUTING.md', '.env.example',
@@ -45,11 +46,11 @@ def build(out, root=ROOT):
                 if item == 'agent_runtime/package.json':
                     # 安装制品无测试脚本、无 P0 bundle 注册；开发 manifest 留在源码。
                     data = json.dumps({'name':'@personaweaver/agent', 'version':version,
-                        'private':True, 'type':'module', 'engines':{'node':'24.22.3'}}, indent=2).encode()
+                        'private':True, 'type':'module', 'license':'GPL-3.0-only', 'engines':{'node':'24.22.3'}}, indent=2).encode()
                 archive.writestr('DeepSeekRP/'+item, data)
                 manifest[item] = hashlib.sha256(data).hexdigest()
-            archive.writestr('DeepSeekRP/manifest.json', json.dumps({'version':version, 'schema':12,
-                'bridge':1, 'context_format':3, 'administration_feature':'p5-prompts-history-1',
+            archive.writestr('DeepSeekRP/manifest.json', json.dumps({'version':version, 'license':'GPL-3.0-only', 'schema':12,
+                'bridge':1, 'context_format':5, 'persona_evolution_feature':1, 'memory_media_feature':'v402-1', 'administration_feature':'p5-prompts-history-1',
                 'files':manifest}, indent=2))
         print(out/(name+'.zip'))
 

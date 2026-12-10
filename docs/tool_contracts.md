@@ -1,6 +1,6 @@
 # 发送与记忆工具合同
 
-生产工具全集为 send_group_message、request_memory_update、read_memory、apply_event_memory、apply_profile_memory、apply_knowledge_memory、complete_memory_stage，共七个。实际 wire 按名称排序，父子、各提取阶段相同；执行 guard 决定权限，不能靠改 schema 切权限。完整定义见 `agent_runtime/contracts/product-tools.json`。
+生产工具全集为 send_group_message、request_memory_update、read_memory、apply_event_memory、apply_profile_memory、apply_knowledge_memory、complete_memory_stage、read_image、draw_cards，共九个。实际 wire 按名称排序，父子、各提取阶段相同；执行 guard 决定权限，不能靠改 schema 切权限。完整定义见 `agent_runtime/contracts/product-tools.json`。
 
 ## 单条和批量发送
 
@@ -12,50 +12,65 @@ Adapter 按位置逐条发送。结果含 batch_id、status、all_confirmed 与 
 
 每条 operation 固定、持久去重；同 operation 不同参数拒绝，同批重试仅返回已有回执，不补发失败/unknown/取消项。冷恢复把执行未决项转 unknown，未开始项取消。人工若另发新 operation 是一次新的外发决定，应先核对已有逐项结果。NapCat reply 为 OneBot reply 段；OlivOS 使用 OP reply 段。两者都不会把 responding 列表转为 @用户。普通 assistant 文本不外发，子分支、forbid、失效 generation 和陈旧记忆游标仍拒绝发送。
 
-## 三个独立写入工具
+## v4.0.2 记忆合同（版本 2）
 
-`apply_event_memory` 只允许 event 提取阶段；`apply_profile_memory` 只允许 profile 提取阶段；`apply_knowledge_memory` 只允许 knowledge 提取阶段。主会话和其他阶段不得调用。每个工具的 description 都明确这些限制，每个 parameters 都有自身完整 value 字段结构。旧统一写工具已移除，没有可调用别名。无需 kind 参数，不使用跨 kind 的 oneOf/anyOf/条件 schema；七工具始终完整注册，按名称稳定排序。
+主会话读记忆、读图、抽牌与按策略群发；提取子会话只在相应阶段写记忆，不能群发、读图或抽牌。所有角色保持同一十工具 schema，TS guard 与 Python 再次校验。
 
-共享字段为 id（1–200 字）、expected_revision（非负整数，拒绝布尔）、action（默认 apply）及本工具具体类型的 value。id/revision 必填。apply 时 value 必填，delete 时 value 必须省略；仅事件工具支持 merge，此时 value/sources 必填。条件必填由工具字段 description 明确说明并由 Python 检查，不依赖 Provider 解析条件 schema。未知字段拒绝，不能通过提交 kind 或其他类的 value 转换工具权限。
-
-| 工具 | value 的完整内容类型 | action |
+| 工具 | 参数与前置条件 | 结果与错误恢复 |
 | --- | --- | --- |
-| apply_event_memory | 必填 summary、period_start、period_end；可选 participants、keywords、entries、extraction_status、memory_status | apply/delete/merge |
-| apply_profile_memory | 必填 entries（category/text/basis 必填，entry_id/status/in_current 可选）；可选 display_name、clear_legacy | apply/delete |
-| apply_knowledge_memory | 必填 entries（category/text/basis 必填，entry_id/status/keywords 可选），id 只能为 scope | apply/delete |
+| apply_event_memory | action=create、value：summary、period_start、period_end，及可选 participants/keywords/entries；无需预读、ID、revision | 服务端生成新ID；禁止apply/update/merge/delete/revoke及状态字段绕过。时间必须有依据。 |
+| apply_profile_memory | 先按人物ID精读（新人物也先读 revision=0），再传id/expected_revision/value；apply完整保留历史，delete沿用撤销机制 | 聚合CAS；current active/disputed最多100，entries最多1000；active current preferred_address最多1。冲突后重读合并。 |
+| apply_knowledge_memory | create传单条value(text/category/basis/keywords)，纠错可另传corrects_failures，无需预读；revoke传entry_id/expected_revision，须先精读此entry_id | 返回条目ID和所属聚合revision。仅追加或撤销，历史文字、类别、依据、关键词不可改写；纠正分两次操作，非原子。 |
+| complete_memory_stage | committed表示存在真实提交；no_change表示零提交且没有未解决写失败 | 返回实际提交数。未解决错误拒绝阶段完成；任务失败时标明failed/partial。修正成功可继续，错误不永久锁死阶段。 |
 
-`personaweaver/memory_contract.json` 定义字段、枚举、默认、容量和规则；`memory_contract.py::write_schema` 生成三个具体参数 schema，`normalize_write` 校验后转入同一仓储/CAS/幂等事务。生产工具定义与生成结果由测试逐字段核对。每个阶段 Prompt 附本工具的完整 schema、规则和合法示例，不让模型根据 kind 猜 value 形状。
+每个工具调用使用宿主稳定 operation ID。同一调用重复投递返回原结果；不同参数复用 operation 拒绝。不同调用产生相同语义内容不属于幂等去重。知识撤销校验精读凭证、scope与聚合revision；其他条目追加造成版本变化时也必须重读，不自动使用最新版本。底层历史迁移/维护接口不向模型暴露。
 
-合法调用示例（下面是参数，不是聊天管理指令）：
+业务错误白名单包括 read_before_write_required、revision_conflict、unsupported_action、target_not_found、unresolved_write_failure、commit_operation_conflict，并返回下一步建议，不泄漏原异常或私有字段。写入尝试保存在 memory_write_attempts，后台任务页显示提交及未解决失败。
+
+### 新增失败候选的显式纠错（R402-1）
+
+事件/知识create失败返回`detail.failure_id`（`mwf_`加64位十六进制摘要），该ID也进入dsh可见的工具错误文本及任务失败记录。它是宿主生成的失败关联标记，不是记忆ID、精读凭证或模型自定义候选ID。失败登记在写事务释放前提交；完成阶段不能越过尚未登记的失败。
+
+修正**同一失败候选**时，在新的create调用传`corrects_failures:["返回的failure_id"]`，允许不同tool call/operation。此可选数组含1–20个ID，只接受当前任务、阶段、写工具尚未解决的失败。关联存在性与权限由服务端验证；事实是否属于同一候选仍由提取者根据原始上下文负责，不能用无关事实冒充修正。
+
+无关B成功不会解除A失败；同operation回执重试也不解除其他失败。纠错提交与所列失败解除在同一事务内完成。若纠错失败，旧失败仍未解决，新的错误也返回自己的failure_id；下一次成功纠错须显式列出这些相关失败ID。非法/外任务/外阶段/已解决ID拒绝，不能把不存在的ID当作已处理。没有“忽略全部失败”的完成捷径；无法修正则保持failed/partial。
+
+`complete_memory_stage`遇未解决失败返回`unresolved_write_failure`及最多20个`failure_ids`，用于恢复丢失的错误关联；先修正这些再检查剩余失败。新create省略corrects_failures。知识revoke和人物写入不接受此新增纠错字段，继续按目标ID及精读revision纠错。旧未完成任务中尚为`target=create`的未解决记录会获得独立可纠错ID；已经错误标记resolved的历史记录无法仅凭账本判断内容是否真的修正，本补修不自动改写已完成历史任务。
+
+
+## 阅读与描述搜索
+
+- 浏览：`{"kind":"event","offset":0}`，每页有界概要。
+- 精读：`{"kind":"knowledge","id":"kn_…"}`；知识id=scope仍可只读浏览旧聚合，撤销必须精读具体条目。
+- 搜索：`{"query":"之前讨论的猫咪喂养","kind":"event","limit":8,"offset":0}`。kind省略搜索event+knowledge；query与id互斥，profile+query拒绝。query去空白后1–2000字，limit为1–50整数。
+
+搜索与自动召回复用同一中文分词、关键词权重、有效状态过滤、作用域隔离和稳定ID排序。类型过滤先于limit；搜索不授予写凭证、不改变recall_loads。返回kind/id、片段、事件时间或知识类别、truncated、has_more/next_offset；分页是实时结果，跨页期间不保证快照。无命中返回空列表，不生成事实。提取分支限制在快照可见ID及自己的已提交记录内。查询会重建词法索引，不是完全无数据库写入，也不是向量语义搜索。
+
+## 可执行参数示例
+
+以下是工具参数；宿主补充operation/session，不由模型自报身份。
 
 ```json
-{"id":"e-1","expected_revision":0,"value":{"summary":"团队确定周五演练","period_start":"2026-12-01","period_end":"2026-12-01","participants":["p"]}}
+{"action":"create","value":{"summary":"[人物:p]讨论猫咪喂养","period_start":"2026-01-01","period_end":"2026-01-01","participants":["p"]}}
 ```
 
-上例用于 apply_event_memory；event summary 1–8000 字，日期为可比较的 ISO date/datetime，结束不早于开始；participants 最多 100 项、keywords 20 项、entries 200 个 JSON 对象。默认三列表为空、extraction_status=complete、memory_status=active。
+这是apply_event_memory的直接新增。人物先`read_memory(kind=profile,id=p)`；若revision=1且已有feeding条目，apply时保留它，再追加宠物名字条目：
 
 ```json
-{"id":"p","expected_revision":0,"value":{"entries":[{"entry_id":"p-name","category":"preferred_address","text":"小明","basis":"self_report"}]}}
+{"id":"p","expected_revision":1,"value":{"entries":[{"entry_id":"feeding","category":"identity","text":"照料猫咪","basis":"self_report"},{"entry_id":"pet-name","category":"identity","text":"猫咪名字是小白","basis":"self_report"}]}}
 ```
 
-上例用于 apply_profile_memory；人物 ID 必须在任务身份集合内。当前 active/disputed 最多 10 条、active preferred_address 最多 1 条；alias/preferred_address 正文最多 40 字。默认 status=active、in_current=true、clear_legacy=false，display_name 省略保留原值。
+知识create：`{"action":"create","value":{"text":"合成词语定义","category":"term_definition","basis":"definition","keywords":["词语"]}}`。读取返回的entry_id后，以当前revision撤销：`{"action":"revoke","entry_id":"kn_…","expected_revision":2}`。描述搜索获得ID后再精读；搜索结果不是写凭证。若撤销提示revision_conflict，精读并核对后重试；不能调用no_change掩盖失败。动态ID和revision以真实回执为准。
 
-```json
-{"id":"scope","expected_revision":0,"value":{"entries":[{"entry_id":"k-term","category":"term_definition","text":"演练指上线前模拟","basis":"definition","keywords":["演练"]}]}}
-```
+## read_image 与 draw_cards
 
-上例用于 apply_knowledge_memory。人物/知识 entries 最多 1000，text 1–160 字；category/basis 完整枚举及知识配对见实际 schema/rules，知识 keywords 默认空。所有已有 entry_id（含历史）都必须保留；撤销用 status=revoked，人物还用 in_current=false。新 entry_id 省略会生成 UUID，后续必须沿用。完整替换不是丢弃历史条目。
+`read_image({"image_id":"img_…"})` 仅主会话按本scope/epoch有效ID读取一张图片，返回实际image块；不接受路径或URL。回读经硬预算校验，本轮结束后退为同ID占位符。未知、过期或跨域ID明确失败，过期不重新下载。
 
-三个工具均可用 `{"id":"对应目标","expected_revision":1,"action":"delete"}`（知识 id 必须为 scope）。必须先读取且目标存在；event 标 deleted 并保留原内容/历史，profile/knowledge 撤销既有条目，profile 还清除当前 legacy 段落。
+`draw_cards({"deck_name":"daily","count":2})`：仅主会话；deck_name可用启动目录中的牌堆ID、名称或别名，count为1至所选牌堆卡牌数的整数。系统随机、单次无放回，普通牌返回文本；仅配置正逆位的牌独立等概率返回正/逆及相应释义。结果含deck_id、deck_name和有序cards。工具不外发，同operation恢复先返回持久回执，不因重启后改牌堆而重抽。未知牌堆/数量越界明确报错，不回退。
 
-事件合并示例：
+固定配置路径为`<data-dir>/decks.json`，停机修改后重启生效；存在时整体替代安装包默认目录，升级不覆盖用户文件。schema v1、字段约束、完整普通牌堆示例和错误见[静态牌堆配置](card_decks.md)。默认22张大阿卡纳结构参考OlivaDiceCore，释义由本项目独立编写，不宣称与原释义完全一致，未复制AGPL文本。
 
-```json
-{"id":"merged","expected_revision":0,"action":"merge","sources":[{"id":"e-1","expected_revision":1}],"value":{"summary":"合并后完整内容","period_start":"2026-12-01","period_end":"2026-12-02"}}
-```
 
-sources 只能是 1–20 个不同事件 ID/revision，不能含目标自身；必须先读源和目标，源撤销与目标写入同事务提交。sources 是操作目标，不是来源证据图。迁移历史不因新字段约束改写，旧事件撤销仅改变状态；新内容仍须满足当前 schema。
+## v4.0.3 人格演化
 
-dsh guard 和 Python 执行端分别检查角色/阶段；Python 还检查持久阶段关闭、当前绑定及 generation。权限失败在写入前发生，不产生记忆/outbox/成功提交回执。模型可见错误形如 `memory_write_denied: actual_role=extract actual_phase=event required_role=extract required_phase=profile reason=phase_write_denied`，而不是笼统 HTTP 403 或伪成功。主会话、错阶段、stage_closed、inactive_extract_binding、stale_job_binding 明确区分；不要盲目重试，应等待合法新绑定或未关闭的对应阶段。
-
-旧四/五工具或任何与当前七工具内容、顺序不同的 epoch 均在 Provider 请求前阻断，需后台显式人工新会话。实际身份/事实仍不能由数据库证明；撤销不擦除其他派生事实、离线日志或备份。
+新增 apply_persona_evolution：只在压缩后的 evolution 阶段，一次原子批量、每类至多2项、总计6项；完整合同及终态见 [人格演化](persona_evolution.md#工具合同)。

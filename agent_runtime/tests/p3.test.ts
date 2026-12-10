@@ -11,7 +11,8 @@ import {Mock,response,tool} from './mock.ts'
 test('P3 production fixed schema: phase guards deny early writes, main writes and child sends',async()=>{
  const root=await mkdtemp(join(tmpdir(),'p3-guard-')),calls:any[]=[]
  const ctx=await profile(root,{persona:'Approved',model:{base_url:'http://127.0.0.1:1',api_key_env:'PW_TEST_KEY',id:'synthetic',context_window:32000,max_tokens:1600}},async(_s,m,args)=>{calls.push([m,args]);return {status:'committed'}})
- const value=(kind:string)=>({id:kind==='knowledge'?'scope':'x',expected_revision:0,value:kind==='event'?{summary:'event',period_start:'2026-01-01',period_end:'2026-01-02'}:{entries:[]}})
+ const value=(kind:string)=>kind==='event'?{action:'create',value:{summary:'event',period_start:'2026-01-01',period_end:'2026-01-02'}}:kind==='knowledge'?{action:'create',value:{text:'synthetic',category:'term_definition',basis:'definition'}}:{id:'x',expected_revision:0,value:{entries:[]}}
+
  const mock=new Mock([
   tool('main-write','apply_profile_memory',value('profile')),tool('main-complete','complete_memory_stage',{outcome:'no_change'}),response('main done'),
   tool('early','apply_profile_memory',value('profile')),tool('event','apply_event_memory',value('event')),tool('send','send_group_message',{text:'bad'}),response('event done'),
@@ -77,6 +78,25 @@ test('P3 cold incomplete-tool epoch requires explicit manual reset before the fu
   }
   h.agent.followup(envelope('group',{text:'must not reach provider'}));await h.agent.whenIdle()
   assert.equal(mock.requests.length,1)
+  await h.dispose()
+ }finally{await ctx.fiber.dispose();await rm(root,{recursive:true,force:true})}
+})
+
+test('V403 evolution schema stays fixed; main/other phases denied, closed phase and other tools denied',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'v403-guard-')),calls:string[]=[]
+ const ctx=await profile(root,{persona:'synthetic',model:{base_url:'http://127.0.0.1:1',api_key_env:'PW_TEST_KEY',id:'synthetic',context_window:32000,max_tokens:1600}},async(_s,m)=>{calls.push(m);return {status:'no_change'}})
+ const args={expected_revision:1,operations:[]}
+ const mock=new Mock([tool('main','apply_persona_evolution',args),response('done'),tool('wrong','apply_persona_evolution',args),response('done'),tool('read','read_memory',{kind:'event',query:'synthetic'}),tool('allowed','apply_persona_evolution',args),tool('again','apply_persona_evolution',args),response('done')])
+ ctx.llm.registerAdapter(['mock'],mock)
+ try{
+  const binding:Binding={role:'main',policy:'auto'}
+  const h=await ctx.agents.create({sessionId:SessionId('v403-guard'),agentOptions:{provider:'mock',model:'mock'},setup:(_c,a)=>{guard(a,binding)}})
+  h.agent.followup(envelope('synthetic',{}));await h.agent.whenIdle()
+  binding.role='extract';binding.phase='summary';h.agent.followup(envelope('synthetic',{}));await h.agent.whenIdle()
+  binding.phase='evolution';h.agent.followup(envelope('synthetic',{}));await h.agent.whenIdle()
+  assert.deepEqual(calls,['apply_persona_evolution'])
+  const text=JSON.stringify(h.agent.session.deriveMessages());assert.match(text,/evolution_tool_only/);assert.match(text,/stage_closed/)
+  for(const r of mock.requests)assert.deepEqual(r.tools,mock.requests[0].tools)
   await h.dispose()
  }finally{await ctx.fiber.dispose();await rm(root,{recursive:true,force:true})}
 })

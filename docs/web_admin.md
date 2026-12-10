@@ -35,3 +35,12 @@ Session history 默认自动选择当前 bot、可用 scope 和目录标识的�
 ## API 边界
 
 除上面的常用接口外，`/api/requests` 提供请求索引和按需正文，`/api/history` 提供只读原生日志，`/api/prompts` 提供模板版本，`/api/model-check` 执行显式合成检查，`/api/assets` 接受 export/preview/apply。写操作需要 CSRF，读取也须认证和归属检查。当前主控账号具有全域权限，没有群级管理员角色。
+
+## v4.0.2 图片与写入错误
+
+总览增加图片缓存占用、每输入图片ID/状态/错误、退役回收账本。description_committed的flush失败可暂停空闲后重试退场；不会重新调用模型或外发。回收失败可显式重试。后台提取任务含write_attempts、未解决错误及failed/partial阶段；模板API标记contract_review_required，自定义旧模板不会静默覆盖。参数页提供describe_threshold与cache_bytes。
+
+
+## v4.0.3 人格演化
+
+人格页新增“查看全部人格版本、差异与演化记录”；展开历史版可预览、确认回退。回退携带当前revision CAS，创建递增版本；冲突刷新，旧epoch不变。界面显示有效上下文边界及语义检查局限。

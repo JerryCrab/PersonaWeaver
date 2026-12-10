@@ -58,3 +58,11 @@ rotation 默认：target_tokens=262144、soft_percent=75、hard_percent=90、res
 新建配置默认只使用 `PW_MODEL_KEY`，没有旧名称自动回退。已有 config.json 中显式保存的名称不会被改写；用户采用时先暂停、等待任务/发送结算，在后台模型参数把 api_key_env 改为 PW_MODEL_KEY，按已有会话的显式配置切换/CAS流程提交，再在本体启动环境设置同名变量并重启。已有冻结任务仍遵循原版本；不要手改 prepared 配置切换。程序不自动加载 `.env.example`，该文件只列变量名，实际秘密应通过进程环境提供。专用回归可显式使用独立合成变量名，不构成产品默认或回退。
 
 `system_rules` 仅保留旧模板原文，当前首部不使用它；协议使用 `context_protocol`。数据库 schema 12 不代表 epoch 格式兼容，跨格式升级见 [运行指南](operations.md#上下文格式升级)。
+
+## v4.0.2 图片配置
+
+media.describe_threshold为1–600整数，默认3；单条图片数严格大于阈值才内部逐图描述并退场。media.cache_bytes范围1MiB–4GiB，默认256MiB，限制登记的图片缓存，不包括历史请求证据或备份。修改需要暂停并等待空闲，受管dsh重建。硬预算始终优先，阈值不能使超大单条输入绕过限制。
+
+### 静态牌堆与许可
+
+牌堆不是运行时可写参数：停机编辑`<data-dir>/decks.json`、重启校验加载，用户文件整体替代包内默认且升级不覆盖。完整JSON示例、schema v1及错误见[静态牌堆配置](card_decks.md)。升级前备份该文件；管理台资产包不包含它。项目许可证为GPL-3.0-only，安装包附顶层LICENSE；依赖许可分别保留。

@@ -70,6 +70,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.connection.settimeout(25)
         status, value = 200, {}
+        request = {}
         try:
             if self.path != '/domain' or not hmac.compare_digest(self.headers.get('Authorization', ''), 'Bearer ' + self.server.token):
                 raise PermissionError('authentication')
@@ -85,8 +86,16 @@ class Handler(BaseHTTPRequestHandler):
             status,value=403,{'ok':False,'error':str(error),'detail':error.detail}
         except PermissionError:
             status, value = 403, {'ok': False, 'error': 'forbidden'}
-        except (KeyError, ValueError, TypeError):
-            status, value = 422, {'ok': False, 'error': 'invalid_operation'}
+        except (KeyError, ValueError, TypeError) as error:
+            from .write_errors import public_error
+            if request.get('method') in ('apply_event_memory','apply_profile_memory','apply_knowledge_memory','complete_memory_stage','read_memory','draw_cards'):
+                code, recovery = public_error(str(error))
+                detail={'code':code,'next_step':recovery}
+                if getattr(error,'failure_id',None):detail['failure_id']=error.failure_id
+                if getattr(error,'failure_ids',None):detail['failure_ids']=error.failure_ids
+                status, value = 422, {'ok':False,'error':code,'detail':detail}
+            else:
+                status, value = 422, {'ok': False, 'error': 'invalid_operation'}
         except Exception:
             status, value = 500, {'ok': False, 'error': 'domain_failure'}
         data = json.dumps(value).encode()

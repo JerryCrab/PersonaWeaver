@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "envelope": {
     "type": "object",
     "properties": {
@@ -33,7 +33,7 @@
     "additionalProperties": false
   },
   "rules": {
-    "profile_current_capacity": 10,
+    "profile_current_capacity": 100,
     "profile_name_max_length": 40,
     "profile_active_preferred_address": 1,
     "knowledge_basis": {
@@ -45,14 +45,13 @@
     }
   },
   "notes": [
-    "Read detail first. expected_revision is the current aggregate revision; 0 only creates an absent record. Server CAS and deletion generations reject stale writes.",
-    "profile id is the authorized stable person ID; knowledge id MUST be scope (read the full aggregate before write); event id is a stable event ID.",
-    "apply is a complete replacement of the writable content. Profile/knowledge entries MUST retain every existing entry_id including history; revoke with status=revoked (profile also in_current=false). Omitted entries are rejected, not deleted.",
-    "profile current active/disputed entries <=10; active current preferred_address <=1; alias/preferred_address text <=40. Knowledge category/basis must follow rules. Whitespace-only text is invalid.",
-    "delete requires only action=delete, existing target, prior read and CAS. Event becomes deleted and retains content/history; profile/knowledge revoke existing entries; profile clears legacy. Other derived facts and offline history are not erased.",
-    "merge is event-only: sources is 1–20 distinct event IDs/revisions, excluding target; read every source and target first. Full target content is required; all sources are marked deleted and target written in one transaction. Merge sources are operation targets, not stored provenance.",
-    "No source/evidence graph fields are accepted at any depth. Participant IDs and [人物:ID] markers must be authorized within the job snapshot.",
-    "Provided entry_id values must be distinct. Text fields and explicit IDs must not be whitespace-only. Embedded *_json string values must be valid JSON."
+    "Event create needs no prior read and returns a server generated ID; no event update, merge or revoke is exposed.",
+    "Knowledge create appends one entry without a read. Revoke requires exact entry_id read and its aggregate revision; existing content is immutable.",
+    "Profile apply preserves all historical entry IDs, requires exact read including revision=0 for a new person, and allows at most 100 active/disputed current entries; preferred_address remains at most one.",
+    "Search never grants a write credential. Retry conflicts only after rereading. Operation IDs are host supplied; retries return the original committed result.",
+    "Unresolved write failures cannot be reported as no_change. Fix and retry or report failed/partial.",
+    "Participant IDs and [人物:ID] markers must be authorized within the job snapshot.",
+    "新增失败返回持久failure_id；create可传corrects_failures列出当前任务/阶段/工具未解决的失败。成功仅解决所列失败，不按create或operation隐式解决。纠错失败不解决旧失败，新failure_id也须下次显式列入；回执重试不解决任何其他失败。"
   ],
   "values": {
     "event": {
@@ -304,109 +303,61 @@
   "examples": [
     {
       "kind": "event",
-      "id": "e-new",
-      "expected_revision": 0,
-      "value": {
-        "summary": "团队确定周五进行演练",
-        "period_start": "2026-12-01",
-        "period_end": "2026-12-01",
-        "participants": [
-          "p"
-        ],
-        "keywords": [
-          "演练"
-        ],
-        "entries": [
-          {
-            "text": "周五演练"
-          }
-        ]
-      }
-    },
-    {
-      "kind": "event",
-      "id": "e-old",
-      "expected_revision": 1,
-      "value": {
-        "action": "delete"
+      "parameters": {
+        "action": "create",
+        "value": {
+          "summary": "[人物:p]讨论猫咪喂养",
+          "period_start": "2026-01-01",
+          "period_end": "2026-01-01",
+          "participants": [
+            "p"
+          ]
+        }
       }
     },
     {
       "kind": "profile",
-      "id": "p",
-      "expected_revision": 0,
-      "value": {
-        "entries": [
-          {
-            "entry_id": "p-preference",
-            "category": "preferred_address",
-            "text": "小明",
-            "basis": "self_report"
-          }
-        ]
-      }
-    },
-    {
-      "kind": "profile",
-      "id": "p",
-      "expected_revision": 1,
-      "value": {
-        "action": "delete"
-      }
-    },
-    {
-      "kind": "knowledge",
-      "id": "scope",
-      "expected_revision": 0,
-      "value": {
-        "entries": [
-          {
-            "entry_id": "k-term",
-            "category": "term_definition",
-            "text": "演练指上线前模拟",
-            "basis": "definition",
-            "keywords": [
-              "演练"
-            ]
-          }
-        ]
+      "parameters": {
+        "id": "p",
+        "expected_revision": 1,
+        "value": {
+          "entries": [
+            {
+              "entry_id": "feeding",
+              "category": "identity",
+              "text": "照料猫咪",
+              "basis": "self_report"
+            },
+            {
+              "entry_id": "pet-name",
+              "category": "identity",
+              "text": "猫咪名字是小白",
+              "basis": "self_report"
+            }
+          ]
+        }
       }
     },
     {
       "kind": "knowledge",
-      "id": "scope",
-      "expected_revision": 1,
-      "value": {
-        "action": "delete"
+      "parameters": {
+        "action": "create",
+        "value": {
+          "text": "合成词语定义",
+          "category": "term_definition",
+          "basis": "definition",
+          "keywords": [
+            "词语"
+          ]
+        }
       }
     },
     {
-      "kind": "event",
-      "id": "e-merged",
-      "expected_revision": 0,
-      "value": {
-        "summary": "团队确定周五进行演练",
-        "period_start": "2026-12-01",
-        "period_end": "2026-12-01",
-        "participants": [
-          "p"
-        ],
-        "keywords": [
-          "演练"
-        ],
-        "entries": [
-          {
-            "text": "周五演练"
-          }
-        ],
-        "action": "merge",
-        "sources": [
-          {
-            "kind": "event",
-            "id": "e-old",
-            "expected_revision": 1
-          }
-        ]
+      "kind": "knowledge",
+      "parameters": {
+        "action": "revoke",
+        "entry_id": "kn_example",
+        "expected_revision": 2
       }
     }
   ]

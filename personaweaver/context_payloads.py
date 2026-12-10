@@ -50,6 +50,7 @@ def project(doc):
 
 def tool_result(c,session,method,args,result,writing=False):
     if method=='read_memory':
+        if 'query' in args:return result
         if args.get('id'):return memory(args['kind'],args['id'],result,writing=writing)
         return {'memories':[pick(r,('id','revision','summary','status') if writing else ('id','summary','status')) for r in result['memories']],**pick(result,('next_offset','write_id'))}
     if method.startswith('apply_'):

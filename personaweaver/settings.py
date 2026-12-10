@@ -5,6 +5,7 @@ RANGES={
  'rotation.target_tokens':(2048,1048576),
  'execution.extract_output_tokens':(512,65536),'execution.summary_output_tokens':(512,32768),
  'execution.stream_idle_seconds':(1,1800),'execution.chat_deadline_seconds':(1,7200),'execution.extract_deadline_seconds':(1,7200),'execution.summary_deadline_seconds':(1,7200),'execution.rpc_timeout_seconds':(1,120),'execution.cancel_grace_seconds':(1,60),
+ 'media.describe_threshold':(1,600),'media.cache_bytes':(1048576,4294967296),
  'media.single_image_bytes':(1024,33554432),'media.message_image_bytes':(1024,33554432),'media.request_body_bytes':(1048576,50331648),'media.download_timeout_seconds':(1,300),
  'transport.ws_max_bytes':(4194304,134217728),'transport.ipc_max_bytes':(4194304,134217728),
  'rotation.soft_percent':(10,94),'rotation.hard_percent':(11,95),'rotation.reserve_tokens':(256,100000),
@@ -13,6 +14,7 @@ RANGES={
  'bridge.port':(0,65535),'web.port':(0,65535),'web.worker_count':(1,16),'web.queue_capacity':(1,256),'web.request_timeout_seconds':(1,60),'web.max_body_bytes':(1024,4194304),
  'web.auth.max_failures':(1,1000),'web.auth.lockout_seconds':(1,604800),'web.auth.absolute_timeout_seconds':(1,604800),'web.auth.idle_timeout_seconds':(1,604800)}
 LABELS={
+'describe_threshold':'单条图片内部描述阈值（大于才触发）','cache_bytes':'受管图片缓存容量 / bytes',
 'execution':'阶段输出与期限','media':'原图与请求体','transport':'平台与进程传输','max_output_tokens':'模型最大输出能力 / token','target_tokens':'日常会话目标 / token','extract_output_tokens':'提取输出（含 reasoning）/ token','summary_output_tokens':'总结输出（含 reasoning）/ token','stream_idle_seconds':'模型流空闲期限 / 秒','chat_deadline_seconds':'普通执行总期限 / 秒','extract_deadline_seconds':'提取阶段总期限 / 秒','summary_deadline_seconds':'总结总期限 / 秒','rpc_timeout_seconds':'管理短 RPC 等待 / 秒','cancel_grace_seconds':'取消确认宽限 / 秒','single_image_bytes':'单张原图 / bytes','message_image_bytes':'单消息原图合计 / bytes','request_body_bytes':'完整模型请求 JSON / UTF-8 bytes','download_timeout_seconds':'原图下载超时 / 秒','ws_max_bytes':'平台 WS 入站 / bytes','ipc_max_bytes':'本体到 dsh JSONL 单行 / bytes',
 'enabled':'全局接纳开关','version':'配置合同版本（固定）','rotation':'上下文与提取','recall':'记忆召回','model':'模型路由','napcat':'NapCat 连接','bridge':'OlivOS 薄桥','permissions':'管理权限','web':'管理服务',
 'protocol':'协议（当前仅 Responses）','base_url':'模型 API 根地址（追加 /responses）','id':'真实模型 ID','api_key_env':'API 凭据环境变量名','context_window':'模型硬窗口 / token','max_tokens':'普通聊天输出（含 reasoning）/ token',

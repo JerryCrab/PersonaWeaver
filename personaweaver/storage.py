@@ -48,7 +48,20 @@ class Database:
             # Additive administration tables for current schema12 databases.
             for statement in Path(__file__).with_name('administration.sql').read_text().split(';'):
                 if statement.strip(): c.execute(statement)
+            if not c.execute("SELECT 1 FROM schema_meta WHERE key='v402_feature_version'").fetchone():
+                for name in ('profile_capacity_insert','profile_capacity_update'):
+                    c.execute('DROP TRIGGER IF EXISTS '+name)
+                schema=Path(__file__).with_name('schema.sql').read_text()
+                start=schema.index('CREATE TRIGGER profile_capacity_insert')
+                stop=schema.index('CREATE UNIQUE INDEX idx_profile_preferred_address',start)
+                statement=''
+                for line in schema[start:stop].splitlines(True):
+                    statement+=line
+                    if sqlite3.complete_statement(statement):c.execute(statement);statement=''
+                c.execute("INSERT INTO schema_meta VALUES('v402_feature_version','1')")
             # 用建表前的状态界定 P4；建表、旧模板快照和迁移标记必须一起提交。
+            from .persona_history import migrate
+            migrate(c)
             from .prompts import initialize
             initialize(c, legacy=bool(tables) and 'prompt_versions' not in {r[0] for r in tables})
         os.chmod(self.path, 0o600)

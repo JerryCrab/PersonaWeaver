@@ -26,11 +26,12 @@ def upgrade(value):
     value['rotation'].setdefault('target_tokens',value['model']['context_window'])
     value.setdefault('execution',dict(DEFAULT['execution'],extract_output_tokens=value['model']['max_tokens'],summary_output_tokens=value['model']['max_tokens']))
     value.setdefault('media',dict(DEFAULT['media'],single_image_bytes=5*MIB,message_image_bytes=8*MIB,download_timeout_seconds=5))
+    for key in ('describe_threshold','cache_bytes'):value['media'].setdefault(key,DEFAULT['media'][key])
     value.setdefault('transport',copy.deepcopy(DEFAULT['transport']))
     value.setdefault('recall',copy.deepcopy(DEFAULT['recall']))
     return value
 
-ERROR_CODES = frozenset(('model_request_body_bytes_exceeded','original_image_wire_mismatch','unmeasurable_model_request','original_image_byte_budget_exceeded','context_image_budget_exceeded','model_image_validation_failed','image_dimension_budget_exceeded','model_stream_idle_timeout','model_task_deadline','dsh_deadline_cancelled_or_process_exited','ipc_request_bytes_exceeded'))
+ERROR_CODES = frozenset(('image_description_incomplete','media_recovery_required','image_cache_capacity_exceeded','tail_not_at_complete_boundary','model_request_body_estimate_exceeded','model_request_body_bytes_exceeded','original_image_wire_mismatch','unmeasurable_model_request','original_image_byte_budget_exceeded','context_image_budget_exceeded','model_image_validation_failed','image_dimension_budget_exceeded','model_stream_idle_timeout','model_task_deadline','dsh_deadline_cancelled_or_process_exited','ipc_request_bytes_exceeded'))
 
 def error_code(error):
     return str(error) if str(error) in ERROR_CODES else type(error).__name__

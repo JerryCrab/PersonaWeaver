@@ -5,7 +5,7 @@ from .storage import Conflict, encode, now
 
 DEFAULTS = json.loads(Path(__file__).with_name('prompt_defaults.json').read_text())
 EPOCH = ('context_protocol','context_environment_notice','context_extract_notice', 'system_rules', 'persona_interest', 'persona_safety')
-PURPOSES = {'context_environment_notice':'冻结环境角色说明','context_extract_notice':'冻结提取分支角色说明','context_protocol':'v4.0.1元任务与消息协议','system_rules':'旧版system规则（v4.0.1不使用，保留原文）','persona_interest':'人格兴趣引导','persona_safety':'人格安全引导',
+PURPOSES = {'persona_evolution':'压缩后共享核心人格演化（按阶段冻结）','context_environment_notice':'冻结环境角色说明','context_extract_notice':'冻结提取分支角色说明','context_protocol':'v4.0.1元任务与消息协议','system_rules':'旧版system规则（v4.0.1不使用，保留原文）','persona_interest':'人格兴趣引导','persona_safety':'人格安全引导',
 'extract_common':'提取公共说明','extract_event':'事件提取','extract_profile':'人物提取','extract_knowledge':'知识提取',
 'summary':'轮换总结','task_notice':'提取任务数据边界','continuation':'预算暂停后的接续','reminder':'必须回复的补提醒',
 'memory_change':'记忆变更通知','knowledge_read':'部分知识读取说明','rotation_request':'自动轮换更新意图',
@@ -43,6 +43,9 @@ class Prompts:
         for item in items:
             item['effect']='仅保留旧模板，新合同使用context_protocol' if item['name']=='system_rules' else '新 epoch' if item['name'] in EPOCH else '新任务/新操作首次使用；重试沿用冻结版本'
             item['variables']=[]
+            item['contract_version']=3
+            item['contract_review_required']=item['text']!=DEFAULTS[item['name']]
+            item['contract_notice']='自定义/旧模板保留不覆盖；请对照v4.0.3工具合同审查，仅新任务/epoch使用保存后的版本。' if item['contract_review_required'] else ''
             item['purpose']=PURPOSES[item['name']]
         return dict(items=items,bindings=bindings)
 

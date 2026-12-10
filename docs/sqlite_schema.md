@@ -47,3 +47,14 @@ schema 11 的事件 ID/revision/版本 JSON 保留；增加人格、轮换等管
 可用 `PYTHONPATH=.. .venv/bin/python scripts/verify_migration.py /path/to/source.sqlite` 在独立临时目标验证保留列、历史、转换和源 hash；审计源应没有非空 WAL，必要时先制作一致备份。单库迁移不搬运配置、附件或 dsh 日志。
 
 schema 12 内首次建立 Prompt 表时，`schema_meta.p5_prompt_migration` 记录默认快照迁移来源；已有 Prompt 表不在重启时按 attempt 补造缺失绑定。不要删表或改标记触发重新迁移。新上下文格式需要另行 [停机升级](operations.md#上下文格式升级)，同 schema 并不保证旧 epoch 可续用。恢复必须使用匹配程序及完整目录备份，不能只覆盖数据库。
+
+## v4.0.2 feature 1
+
+基础schema_version仍12，增量标记v402_feature_version=1。memory_write_attempts记录job/phase/operation/method/target、白名单error与resolved；card_draws保存宿主operation的参数指纹及原抽牌结果；media_cleanup保存退役session的pending/complete回收结果。profile_capacity_insert/update事务内更新为100，其他字段/历史不改写。dsh/media-v402/journal.json是版本1的图片状态与引用账本；先原子flush意图，再维护surface或unlink，重试按同一ID恢复。
+
+R402-1：memory_write_attempts.target对create失败存储独立mwf_失败标记，对成功存储commit标记；不再以create共同分组。失败登记、成功提交和显式所列失败解除均在同一写锁/事务内，savepoint回滚业务写入后仍持久登记失败。没有新增SQL表或改变schema12。
+
+
+## v4.0.3 人格演化
+
+schema12 加法新增 persona_structures、persona_evolutions、persona_import_archives 及 v403_feature_version=1。旧历史原文不改，稳定ID持久映射；所有新写路径共享revision CAS，版本不自动裁剪。见 [人格存储](persona_evolution.md#存储迁移导出和升级)。

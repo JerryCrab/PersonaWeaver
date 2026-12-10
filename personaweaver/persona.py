@@ -1,6 +1,7 @@
 """按 bot 保存的人格与不可变 epoch 快照；模板只负责首次初始化。"""
 import json
 from .storage import Conflict, encode, now
+from . import persona_history as history
 
 REQUIRED = ('姓名', '身份', '性格', '说话风格', '兴趣话题', '安全守则')
 from .prompts import DEFAULTS, Prompts
@@ -50,6 +51,7 @@ class Personas:
             c.execute('INSERT OR IGNORE INTO bot_personas VALUES(?,1,?,?)',(bot,encode(TEMPLATE),now()))
             row=c.execute('SELECT * FROM bot_personas WHERE bot_id=?',(bot,)).fetchone()
             c.execute('INSERT OR IGNORE INTO persona_versions VALUES(?,?,?,?)',(bot,row['revision'],row['value_json'],row['updated_at']))
+            history.migrate(c)
         if connection is not None:insert(connection)
         else:
             with self.db.transaction() as c:insert(c)
@@ -63,15 +65,35 @@ class Personas:
         value=json.loads(row['value_json'])
         templates={**DEFAULTS,**{r['name']:r['text'] for r in self.prompts.get()['items']}}
         guidance={'兴趣话题':templates['persona_interest'],'安全守则':templates['persona_safety']}
-        return dict(bot_id=bot,revision=row['revision'],value=value,rendered=render(value,templates),guidance=guidance,epochs=epochs)
+        with self.db.transaction(read_only=True) as c:structured=history.snapshot(c,bot,row['revision'])
+        return dict(bot_id=bot,revision=row['revision'],structure=structured,value=value,rendered=render(value,templates),guidance=guidance,epochs=epochs)
 
-    def save(self,bot,value,revision):
-        validate(value)
+    def save(self,bot,value,revision,ids=None):
         with self.db.transaction() as c:
-            row=c.execute('SELECT revision FROM bot_personas WHERE bot_id=?',(bot,)).fetchone()
-            if not row or type(revision) is not int or row[0]!=revision:raise Conflict('persona_revision_conflict')
-            c.execute('UPDATE bot_personas SET revision=?,value_json=?,updated_at=? WHERE bot_id=?',(revision+1,encode(value),now(),bot))
-            c.execute('INSERT INTO persona_versions VALUES(?,?,?,?)',(bot,revision+1,encode(value),now()))
+            history.commit(c,bot,value,revision,ids=ids)
+        return self.get(bot)
+
+    def versions(self,bot):
+        self.initialize(bot)
+        with self.db.transaction(read_only=True) as c:
+            versions=[dict(r) for r in c.execute('SELECT * FROM persona_structures WHERE bot_id=? ORDER BY revision DESC',(bot,))]
+            proposals=[dict(r) for r in c.execute('SELECT * FROM persona_evolutions WHERE bot_id=? ORDER BY created_at DESC',(bot,))]
+            epochs=[dict(r) for r in c.execute('SELECT session_id,revision FROM epoch_personas WHERE bot_id=?',(bot,))]
+        for r in versions:
+            r['structure']=json.loads(r.pop('structure_json'));r['audit']=json.loads(r.pop('operations_json'))
+        for r in proposals:
+            for k in ('input_json','prompt_json','proposal_json','result_json'):r[k[:-5]]=json.loads(r.pop(k))
+        return dict(versions=versions,proposals=proposals,epochs=epochs)
+
+    def rollback(self,bot,target,revision,preview=False):
+        if type(target) is not int or type(revision) is not int:raise ValueError('persona_revision_required')
+        with self.db.transaction() as c:
+            current=c.execute('SELECT revision FROM bot_personas WHERE bot_id=?',(bot,)).fetchone()
+            if not current or current[0]!=revision:raise Conflict('persona_revision_conflict')
+            restored=history.snapshot(c,bot,target)
+            delta=history.diff(history.snapshot(c,bot,revision),restored)
+            if preview:return dict(revision=revision,target=target,diff=delta)
+            history.commit(c,bot,history.value_of(restored),revision,source='rollback',restored=restored,operations=[dict(target_revision=target)])
         return self.get(bot)
 
     def freeze(self,session,bot,connection=None,environment=None):
@@ -120,7 +142,6 @@ class Personas:
             # 明确确认导入，原文/未知字段保存在可编辑扩展字段及不可变导入记录。
             if value.get('旧人格原文')==record['original_text']:raise Conflict('persona_import_already_confirmed')
             value['旧人格原文']=record['original_text'];validate(value)
-            c.execute('UPDATE bot_personas SET revision=?,value_json=?,updated_at=? WHERE bot_id=?',(revision+1,encode(value),now(),bot))
-            c.execute('INSERT INTO persona_versions VALUES(?,?,?,?)',(bot,revision+1,encode(value),now()))
+            history.commit(c,bot,value,revision,source='import')
             c.execute('UPDATE persona_imports SET status=? WHERE operation_id=?',('confirmed',operation))
         return self.get(bot)

@@ -11,8 +11,15 @@ export function tailEvents(agent:any,start:number) {
  if(!end||(end.data.reason.kind!=='completed'&&!budgetClosed))throw Error('tail_not_at_complete_boundary')
  const active=new Set(agent.session.surface.nodes)
  const accepted=new Set(['turn/start','turn/end','step/start','step/end','assistant/message','tool/call','tool/result','user/message'])
- const tail=events.filter((e:any)=>e.seq>start&&e.seq<=end.seq&&accepted.has(e.type)).filter((e:any)=>{
-  if(['assistant/message','tool/result','user/message'].includes(e.type)&&!active.has(e.seq))return false
+ // Maintenance replacements may occur after turn/end. Project them back to
+ // their original logical position so a retired tool result remains paired.
+ const replacement=new Map<number,any>()
+ for(const e of events)if(active.has(e.seq)&&e.surfaceOp&&e.surfaceOp!=='append'){
+  const visit=(seq:number)=>{replacement.set(seq,e);const old=events.find((x:any)=>x.seq===seq);if(old?.surfaceOp&&old.surfaceOp!=='append')for(const source of old.sourceEventSeqs??[])visit(source)}
+  for(const source of e.sourceEventSeqs??[])visit(source)
+ }
+ const tail=events.filter((e:any)=>e.seq>start&&e.seq<=end.seq&&accepted.has(e.type)).map((e:any)=>replacement.has(e.seq)?{...replacement.get(e.seq),seq:e.seq,logicalReplacement:true}:e).filter((e:any)=>{
+  if(['assistant/message','tool/result','user/message'].includes(e.type)&&!active.has(e.seq)&&!e.logicalReplacement)return false
   if(e.type==='user/message'){
    if(['pw-load','pw-retirement','pw-recall-notice'].includes(e.data.source?.kind))return false
    if(e.data.content?.some((b:any)=>{try{return ['memory','conversation_summary'].includes(JSON.parse(b.text).kind)}catch{return false}}))return false

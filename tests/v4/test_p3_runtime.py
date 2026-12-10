@@ -54,7 +54,7 @@ class JobProvider(BaseHTTPRequestHandler):
                     else:
                         name=f'apply_{kind}_memory'
                     entry=dict(entry_id='entry-'+kind,category='preferred_address' if kind=='profile' else 'term_definition',text='小明' if kind=='profile' else '长期知识',basis='self_report' if kind=='profile' else 'definition')
-                    if name==f'apply_{kind}_memory':args=dict(id=target,expected_revision=0,value={'entries':[entry]})
+                    if name==f'apply_{kind}_memory':args=dict(id=target,expected_revision=0,value={'entries':[entry]}) if kind=='profile' else dict(action='create',value={k:v for k,v in entry.items() if k!='entry_id'})
                 elif 'complete_memory_stage' not in names:name,args='complete_memory_stage',dict(outcome='committed')
         elif self.server.request_job:
             names=[m.get('name') for m in inputs if m.get('type')=='function_call']
@@ -162,7 +162,7 @@ class P3RuntimeTests(unittest.TestCase):
         self.message('second scope turn');self.request();self.provider.fail_phase='knowledge'
         self.app.jobs.run('manual');state=self.app.jobs.get('manual');self.assertEqual(state['status'],'failed',state)
         self.assertEqual(state['phase'],'knowledge')
-        self.assertEqual([x['status'] for x in self.app.jobs.view(self.row['scope'])['jobs'][0]['stages']],['complete','complete','pending'])
+        self.assertEqual([x['status'] for x in self.app.jobs.view(self.row['scope'])['jobs'][0]['stages']],['complete','complete','failed'])
         cursor=state['snapshot_cursor'];self.app.dsh.close();self.app.opened.clear()
         self.provider.fail_phase=None
         self.app.jobs.retry('manual');self.app.jobs.run('manual')
@@ -376,9 +376,9 @@ class P3RuntimeTests(unittest.TestCase):
             lines=[json.loads(line) for line in path.read_text().splitlines()]
             for event in lines:
                 if event.get('type')!='request/header':continue
-                tools=event['data']['header']['tools'];self.assertEqual(len(tools),7)
+                tools=event['data']['header']['tools'];self.assertEqual(len(tools),10)
                 for tool in tools:
-                    if tool['name']=='apply_event_memory':tool['parameters']['properties']['id']['maxLength']=201;changed+=1
+                    if tool['name']=='apply_event_memory':tool['parameters']['properties']['value']['properties']['summary']['maxLength']=8001;changed+=1
             path.write_text(''.join(json.dumps(line,ensure_ascii=False)+'\n' for line in lines))
         self.assertGreater(changed,0);calls=len(self.provider.calls)
         self.app.close();self.app=Application(self.tmp.name,NODE);self.addCleanup(self.app.close)
@@ -393,10 +393,10 @@ class P3RuntimeTests(unittest.TestCase):
         def probe(body,task,position,name,args):
             calls=[m.get('name') for m in body['input'][position:] if m.get('type')=='function_call']
             if task is None:
-                if 'apply_event_memory' not in calls:return 'apply_event_memory',dict(id='denied-main',expected_revision=0,value=dict(summary='x',period_start='2026-01-01',period_end='2026-01-02'))
+                if 'apply_event_memory' not in calls:return 'apply_event_memory',dict(action='create',value=dict(summary='x',period_start='2026-01-01',period_end='2026-01-02'))
             elif task['phase']=='event':
                 if 'apply_profile_memory' not in calls:return 'apply_profile_memory',dict(id='p',expected_revision=0,value={'entries':[]})
-                if 'complete_memory_stage' in calls and 'apply_event_memory' not in calls:return 'apply_event_memory',dict(id='closed-event',expected_revision=0,value=dict(summary='x',period_start='2026-01-01',period_end='2026-01-02'))
+                if 'complete_memory_stage' in calls and 'apply_event_memory' not in calls:return 'apply_event_memory',dict(action='create',value=dict(summary='x',period_start='2026-01-01',period_end='2026-01-02'))
             return name,args
         self.provider.tool_probe=probe;self.message();job=self.request();self.app.jobs.run(job)
         self.assertEqual(self.app.jobs.get(job)['status'],'complete')
@@ -409,7 +409,7 @@ class P3RuntimeTests(unittest.TestCase):
             self.assertEqual(c.execute('SELECT count(*) FROM event_memories').fetchone()[0],0)
             self.assertEqual(c.execute("SELECT count(*) FROM memory_changes WHERE kind='event'").fetchone()[0],0)
             self.assertEqual(c.execute("SELECT count(*) FROM extraction_commits WHERE phase='event'").fetchone()[0],0)
-        expected=self.provider.calls[0]['tools'];self.assertEqual(len(expected),7)
+        expected=self.provider.calls[0]['tools'];self.assertEqual(len(expected),10)
         self.assertNotIn('apply_memory',[t['name'] for t in expected])
         for request in self.provider.calls:self.assertEqual(request['tools'],expected)
 
@@ -455,7 +455,7 @@ class P3RuntimeTests(unittest.TestCase):
             names=[m['name'] for m in calls]
             if 'read_memory' not in names:return 'read_memory',dict(kind='event',id='e')
             if 'apply_event_memory' not in names:
-                return 'apply_event_memory',dict(id='e',expected_revision=0,value=dict(summary='合成群活动',period_start='2026-01-01',period_end='2026-01-02',participants=['p']))
+                return 'apply_event_memory',dict(action='create',value=dict(summary='合成群活动',period_start='2026-01-01',period_end='2026-01-02',participants=['p']))
             if 'complete_memory_stage' not in names:return 'complete_memory_stage',dict(outcome='committed')
             return None,None
         self.provider.tool_probe=probe;self.message();job=self.request();self.app.jobs.run(job)
@@ -468,7 +468,8 @@ class P3RuntimeTests(unittest.TestCase):
         names={m['name'] for r in self.provider.calls for m in r['input'] if m.get('type')=='function_call'}
         self.assertTrue({'apply_event_memory','apply_profile_memory','apply_knowledge_memory'}<=names)
         self.app.close();self.app=Application(self.tmp.name,NODE);self.addCleanup(self.app.close)
-        for kind,target in [('event','e'),('profile','p'),('knowledge','scope')]:
+        event_id=self.app.memory.list(('b','group','g'),'event')[0]['event_id']
+        for kind,target in [('event',event_id),('profile','p'),('knowledge','scope')]:
             self.assertEqual(self.app.memory.read(('b','group','g'),kind,target)['revision'],1)
         before=len(self.provider.calls);self.app.jobs.run(job)
         self.assertEqual(len(self.provider.calls),before)

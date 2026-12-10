@@ -15,7 +15,7 @@ DEFAULT = {
     'model': {'protocol': 'openai-responses', 'base_url': 'https://api.deepseek.com/v1', 'id': 'deepseek-flash',
               'api_key_env': 'PW_MODEL_KEY', 'context_window': 1048576, 'max_output_tokens':393216, 'max_tokens': 8192},
     'execution': {'extract_output_tokens':32768,'summary_output_tokens':16384,'stream_idle_seconds':300,'chat_deadline_seconds':600,'extract_deadline_seconds':1800,'summary_deadline_seconds':1800,'rpc_timeout_seconds':30,'cancel_grace_seconds':10},
-    'media': {'single_image_bytes':16777216,'message_image_bytes':25165824,'request_body_bytes':41943040,'download_timeout_seconds':30},
+    'media': {'describe_threshold':3,'cache_bytes':268435456,'single_image_bytes':16777216,'message_image_bytes':25165824,'request_body_bytes':41943040,'download_timeout_seconds':30},
     'transport': {'ws_max_bytes':67108864,'ipc_max_bytes':67108864},
     'napcat': {'enabled': False, 'url': 'ws://127.0.0.1:3001', 'token_env': 'PW_NAPCAT_TOKEN', 'bot_id': ''},
     'bridge': {'enabled': False, 'port': 8766, 'token_env': 'PW_BRIDGE_TOKEN'},

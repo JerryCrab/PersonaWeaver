@@ -15,6 +15,8 @@ class Jobs:
     def __init__(self, app):
         self.app, self.db = app, app.db
         with self.db.transaction() as c:
+            from .evolution import finish
+            for r in c.execute("SELECT job_id FROM persona_evolutions WHERE status IN ('pending','running')").fetchall():finish(c,r[0],'interrupted')
             c.execute(
                 "UPDATE jobs SET status='interrupted',error='process_interrupted_retry_required' "
                 "WHERE status='running'"
@@ -198,7 +200,8 @@ class Jobs:
         revisions["knowledge"] = self.app.memory._read(c, key, "knowledge", "scope")[
             "revision"
         ]
-        return {"people": self._people(c, row, seq), "revision_snapshot": revisions}
+        from .recall import documents
+        return {"people": self._people(c, row, seq), "revision_snapshot": revisions, "visible_memory_ids":list(documents(c,key))}
 
     def boundary(self, session, args):
         with self.db.transaction() as c:
@@ -273,26 +276,71 @@ class Jobs:
         return {"job_id": job_id, "status": "queued"}
 
     def tool(self, session, method, args, operation):
+        if method == "apply_persona_evolution":
+            from .evolution import apply
+            return apply(self.app,session,args,operation)
+        error = None
         try:
-            return self._tool(session, method, args, operation)
+            if method not in WRITE_TOOLS:
+                return self._tool(session, method, args, operation)
+            # Publish failure before releasing the writer lock. A concurrent complete
+            # cannot slip between a rolled-back write and its failure ledger entry.
+            with self.db.transaction() as c:
+                c.execute('SAVEPOINT memory_write')
+                try:
+                    result = self._tool(session, method, args, operation, _connection=c)
+                except ValueError as caught:
+                    c.execute('ROLLBACK TO memory_write')
+                    error = caught
+                    failure_id = self._attempt(c, session, method, args, operation, str(caught))
+                    if failure_id:error.failure_id = failure_id
+                finally:
+                    c.execute('RELEASE memory_write')
+            if error is not None:raise error
+            return result
         except PermissionError as error:
             if method not in WRITE_TOOLS or isinstance(error, WriteDenied):
                 raise
             with self.db.transaction(read_only=True) as c:
                 job = c.execute(
                     'SELECT j.phase FROM jobs j JOIN extraction_tasks t ON t.job_id=j.operation_id '
-                    'WHERE t.child_session=?',
-                    (session,),
+                    'WHERE t.child_session=?', (session,),
                 ).fetchone()
-            raise WriteDenied(
-                method,
-                "extract" if job else "unbound",
-                job["phase"] if job else None,
-                str(error),
-            ) from None
+            raise WriteDenied(method, "extract" if job else "unbound",
+                              job["phase"] if job else None, str(error)) from None
 
-    def _tool(self, session, method, args, operation):
-        with self.db.transaction() as c:
+    def _attempt(self, c, session, method, args, operation, error):
+        from .write_errors import public_error
+        job = c.execute('SELECT j.operation_id,j.phase,j.status FROM jobs j JOIN extraction_tasks t ON t.job_id=j.operation_id WHERE t.child_session=?', (session,)).fetchone()
+        if not job or job['status'] != 'running' or job['phase'] != WRITE_TOOLS[method]:return
+        stage=c.execute('SELECT status FROM extraction_stages WHERE job_id=? AND phase=?',(job['operation_id'],job['phase'])).fetchone()
+        if not stage or stage[0]=='complete':return
+        values=args if isinstance(args,dict) else {}
+        create = method=='apply_event_memory' or (method=='apply_knowledge_memory' and values.get('action')!='revoke')
+        if create:
+            # Stable across an identical failed request, distinct across candidates,
+            # even when a caller incorrectly reuses an operation with changed args.
+            target = 'mwf_' + fingerprint([job['operation_id'],job['phase'],method,operation,args]) if error else 'commit:'+operation
+        else:
+            target = str(values.get('id','missing')) if WRITE_TOOLS[method]=='profile' else str(values.get('entry_id','missing'))
+        c.execute('INSERT INTO memory_write_attempts(job_id,phase,operation_id,method,target,error,resolved,created_at) VALUES(?,?,?,?,?,?,?,?)',
+                  (job['operation_id'],job['phase'],operation,method,target,public_error(error)[0] if error else '',int(not error),now()))
+        if not error and not create:
+            c.execute('UPDATE memory_write_attempts SET resolved=1 WHERE job_id=? AND phase=? AND method=? AND target=?', (job['operation_id'],job['phase'],method,target))
+        return target if create and error else None
+
+    def _corrections(self, c, job, method, args):
+        ids=args.get('corrects_failures',[])
+        for failure_id in ids:
+            if not failure_id.startswith('mwf_') or not c.execute(
+                'SELECT 1 FROM memory_write_attempts WHERE job_id=? AND phase=? AND method=? AND target=? AND resolved=0 AND error<>\'\'',
+                (job['operation_id'],job['phase'],method,failure_id)).fetchone():
+                raise Conflict('invalid_correction_reference')
+        return ids
+
+    def _tool(self, session, method, args, operation, _connection=None):
+        from contextlib import nullcontext
+        with (nullcontext(_connection) if _connection is not None else self.db.transaction()) as c:
             job = c.execute(
                 'SELECT j.*,t.input_seq,t.snapshot_json,t.deletion_generation FROM jobs j JOIN '
                 'extraction_tasks t ON t.job_id=j.operation_id WHERE t.child_session=?',
@@ -301,11 +349,18 @@ class Jobs:
             if not job or job["status"] != "running":
                 raise PermissionError("inactive_extract_binding")
             row = self._bound(c, job)
+            # Older unfinished v402 attempts have a shared create label. Expose
+            # individual correction IDs, without guessing that old resolved rows
+            # were or were not genuine corrections.
+            for legacy in c.execute("SELECT seq,phase,method,operation_id FROM memory_write_attempts WHERE job_id=? AND target='create' AND resolved=0 AND error<>''",(job['operation_id'],)).fetchall():
+                token='mwf_'+fingerprint(['legacy',job['operation_id'],dict(legacy)])
+                c.execute('UPDATE memory_write_attempts SET target=? WHERE seq=?',(token,legacy['seq']))
             key = (row["bot_id"], row["scope_type"], row["scope_id"])
             if method == "recall_check":
                 return {"valid": True}
             if method == "recall_observe":
                 return self.app.recall.observe(session, args, operation, _connection=c)
+            if job["phase"] == "evolution":raise PermissionError("evolution_tool_only")
             if method == "read_memory":
                 from .context_payloads import tool_result
 
@@ -333,6 +388,10 @@ class Jobs:
                     "SELECT count(*) FROM extraction_commits WHERE job_id=? AND phase=?",
                     (job["operation_id"], phase),
                 ).fetchone()[0]
+                if c.execute('SELECT 1 FROM memory_write_attempts WHERE job_id=? AND phase=? AND resolved=0 LIMIT 1',(job['operation_id'],phase)).fetchone():
+                    error=Conflict('unresolved_write_failure')
+                    error.failure_ids=[r[0] for r in c.execute("SELECT DISTINCT target FROM memory_write_attempts WHERE job_id=? AND phase=? AND resolved=0 AND target LIKE 'mwf_%' ORDER BY target LIMIT 20",(job['operation_id'],phase))]
+                    raise error
                 outcome = args.get("outcome")
                 if outcome not in ("committed", "no_change") or (
                     outcome == "committed"
@@ -363,103 +422,58 @@ class Jobs:
             kind = WRITE_TOOLS[method]
             if phase != kind:
                 raise PermissionError("phase_write_denied")
+            original_args = args
             args = normalize_write(method, args)
-            kind, target = args["kind"], args["id"]
-            if kind == "profile":
-                people = json.loads(job["snapshot_json"])["people"]
-                intent = json.loads(job["payload"])
-                if target not in people or (
-                    job["kind"] == "person" and target != intent["target_person_id"]
-                ):
-                    raise PermissionError("target_person_denied")
-            if kind == "knowledge" and target != "scope":
-                raise ValueError("knowledge_id_must_be_scope")
+            kind = args['kind']
             digest = fingerprint(args)
-            prior = c.execute(
-                "SELECT * FROM extraction_commits WHERE operation_id=?", (operation,)
-            ).fetchone()
+            prior = c.execute('SELECT * FROM extraction_commits WHERE operation_id=?',(operation,)).fetchone()
             if prior:
-                if (
-                    prior["job_id"] != job["operation_id"]
-                    or prior["fingerprint"] != digest
-                ):
-                    raise Conflict("commit_operation_conflict")
+                if prior['job_id'] != job['operation_id'] or prior['fingerprint'] != digest:
+                    raise Conflict('commit_operation_conflict')
                 from .context_payloads import tool_result
-
-                return tool_result(
-                    c,
-                    session,
-                    method,
-                    args,
-                    json.loads(prior["result_json"]),
-                    writing=True,
-                )
-            read = c.execute(
-                "SELECT * FROM extraction_reads WHERE job_id=? AND kind=? AND target=?",
-                (job["operation_id"], kind, target),
-            ).fetchone()
-            if not read or read["revision"] != args["expected_revision"]:
-                raise Conflict("read_before_write_required")
-            value = dict(args["value"])
-            action = value.pop("action", "apply")
-            sources = value.pop("sources", []) if action == "merge" else []
-            if action == "delete":
-                value = self._deleted(c, key, kind, target)
-            elif action not in ("apply", "merge"):
-                raise ValueError("invalid_memory_action")
-            if action == "merge" and (
-                kind not in ("event",) or not 1 <= len(sources) <= 20
-            ):
-                raise ValueError("invalid_merge")
+                return tool_result(c,session,method,args,json.loads(prior['result_json']),writing=True)
+            corrections = self._corrections(c, job, method, args)
+            action = args.get('action',args.get('value',{}).get('action','apply'))
+            target = args.get('id',args.get('entry_id'))
+            profile_generation = None
+            if kind=='profile':
+                people=json.loads(job['snapshot_json'])['people']
+                intent=json.loads(job['payload'])
+                if target not in people or (job['kind']=='person' and target!=intent['target_person_id']):
+                    raise PermissionError('target_person_denied')
+            if kind=='profile' or (kind=='knowledge' and action=='revoke'):
+                read=c.execute('SELECT * FROM extraction_reads WHERE job_id=? AND kind=? AND target=?',(job['operation_id'],kind,target)).fetchone()
+                if not read or read['revision']!=args['expected_revision']:
+                    raise Conflict('read_before_write_required')
+                profile_generation=read['profile_generation']
+            if kind=='event':
+                target='evt_'+uuid.uuid4().hex
+                revision=0
+                value=dict(args['value'])
+            elif kind=='knowledge':
+                old=self.app.memory._read(c,key,'knowledge','scope')
+                revision=old['revision']
+                entries=[dict(entry_id=e['entry_id'],category=e['category'],text=e['text'],basis=e['basis'],status=e['status'],keywords=json.loads(e['keywords_json'])) for e in old['entries']]
+                if action=='create':
+                    target='kn_'+uuid.uuid4().hex
+                    entries.append(dict(args['value'],entry_id=target,status='active'))
+                else:
+                    if revision!=args['expected_revision']:raise Conflict('revision_conflict')
+                    entry=next((e for e in entries if e['entry_id']==target),None)
+                    if entry is None:raise ValueError('target_not_found')
+                    if entry['status']=='revoked':raise ValueError('target_already_revoked')
+                    entry['status']='revoked'
+                value={'entries':entries}
+            else:
+                revision=args['expected_revision']
+                value=dict(args['value']);value.pop('action',None)
+                if action=='delete':value=self._deleted(c,key,kind,target)
             from .job_validation import validate_content
-
-            if action != "delete":
-                validate_content(
-                    kind,
-                    value,
-                    json.loads(job["snapshot_json"])["people"],
-                    row["bot_id"],
-                )
-            if len({(x["kind"], x["id"]) for x in sources}) != len(sources):
-                raise ValueError("duplicate_merge_source")
-            results = []
-            for source in sources:
-                sk, si, sr = source["kind"], source["id"], source["expected_revision"]
-                if sk not in ("event",) or (sk, si) == (kind, target):
-                    raise ValueError("invalid_merge_source")
-                observed = c.execute(
-                    "SELECT revision FROM extraction_reads WHERE job_id=? AND kind=? AND target=?",
-                    (job["operation_id"], sk, si),
-                ).fetchone()
-                if not observed or observed[0] != sr:
-                    raise Conflict("merge_read_required")
-                results.append(
-                    self.app.memory.apply(
-                        key,
-                        sk,
-                        si,
-                        sr,
-                        self._deleted(c, key, sk, si),
-                        operation + ":merge:" + sk + ":" + si,
-                        job["deletion_generation"],
-                        _connection=c,
-                        _retire_existing=True,
-                    )
-                )
-            result = self.app.memory.apply(
-                key,
-                kind,
-                target,
-                args["expected_revision"],
-                value,
-                operation,
-                job["deletion_generation"],
-                read["profile_generation"],
-                _connection=c,
-                _retire_existing=action == "delete" and kind == "event",
-            )
-            if results:
-                result = dict(result, merged=results)
+            if action not in ('delete','revoke'):
+                validate_content(kind,args['value'] if kind=='knowledge' else value,json.loads(job['snapshot_json'])['people'],row['bot_id'])
+            result=self.app.memory.apply(key,kind,'scope' if kind=='knowledge' else target,revision,value,operation,
+                job['deletion_generation'],profile_generation,_connection=c)
+            if kind=='knowledge':result=dict(result,id=target,entry_id=target)
             c.execute(
                 "INSERT INTO extraction_commits VALUES(?,?,?,?,?,?,?,?)",
                 (
@@ -473,6 +487,10 @@ class Jobs:
                     now(),
                 ),
             )
+            self._attempt(c, session, method, original_args, operation, '')
+            for failure_id in corrections:
+                c.execute('UPDATE memory_write_attempts SET resolved=1 WHERE job_id=? AND phase=? AND method=? AND target=? AND resolved=0',
+                          (job['operation_id'],phase,method,failure_id))
             from .context_payloads import tool_result
 
             return tool_result(c, session, method, args, result, writing=True)
@@ -510,6 +528,13 @@ class Jobs:
         )
 
     def _read(self, c, job, row, args):
+        from .recall import validate_read, search
+        validate_read(args)
+        key = (row['bot_id'],row['scope_type'],row['scope_id'])
+        if 'query' in args:
+            visible=set(json.loads(job['snapshot_json']).get('visible_memory_ids',[]))
+            visible.update(r['kind']+':'+r['target'] for r in c.execute('SELECT kind,target FROM extraction_commits WHERE job_id=?',(job['operation_id'],)))
+            return search(c,key,args,visible=visible)
         kind, target = args["kind"], args.get("id")
         key = (row["bot_id"], row["scope_type"], row["scope_id"])
         if not target:
@@ -619,7 +644,13 @@ class Jobs:
                             (job_id,),
                         )
                     ]
-                if stage["phase"] == "summary":
+                if stage["phase"] == "evolution":
+                    from .evolution import run
+                    try:run(self.app,job,dsh)
+                    except Exception:
+                        with self.db.transaction(read_only=True) as c:
+                            if c.execute("SELECT status FROM persona_evolutions WHERE job_id=?",(job_id,)).fetchone()[0] == "running":raise
+                elif stage["phase"] == "summary":
                     SUMMARY = templates["summary"]
                     limit = self.app.config.get()["rotation"]["summary_max_chars"]
                     result = dsh.request(
@@ -671,6 +702,9 @@ class Jobs:
                         job_id,
                     ),
                 )
+            if claimed:
+                with self.db.transaction() as c:
+                    c.execute("UPDATE extraction_stages SET status='failed',outcome=CASE WHEN EXISTS(SELECT 1 FROM extraction_commits e WHERE e.job_id=extraction_stages.job_id AND e.phase=extraction_stages.phase) THEN 'partial' ELSE 'failed' END WHERE job_id=? AND status!='complete'",(job_id,))
         finally:
             if claimed:
                 if self.app.dsh and self.app.dsh.process.poll() is None:
@@ -720,10 +754,8 @@ class Jobs:
                 "job_id=? AND phase='summary'",
                 (job_id,),
             )
-            c.execute(
-                "UPDATE rotations SET status='ready' WHERE job_id=? AND status='extracting'",
-                (job_id,),
-            )
+            from .evolution import prepare
+            prepare(self.app,c,dict(job,operation_id=job_id),row["bot_id"],current["snapshot_cursor"])
 
     def notify(self, session):
         with self.db.transaction(read_only=True) as c:
@@ -817,6 +849,7 @@ class Jobs:
                         (row["operation_id"],),
                     )
                 ]
+                row['write_attempts']=[dict(r) for r in c.execute("SELECT phase,method,target,CASE WHEN target LIKE 'mwf_%' THEN target ELSE NULL END AS failure_id,error,resolved FROM memory_write_attempts WHERE job_id=? ORDER BY seq",(row['operation_id'],))]
             return {"jobs": rows}
 
 
@@ -856,8 +889,9 @@ def read_detail(app, key, kind, target, templates=None):
         result["entries"] = [
             item for item in result["entries"] if item["entry_id"] == target
         ]
+        if not result['entries']:raise ValueError('target_not_found')
         result["partial"] = True
-        result["write_id"] = "scope"
+        result["write_id"] = target
         result["instruction"] = (
             templates["knowledge_read"]
             if templates

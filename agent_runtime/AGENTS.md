@@ -10,4 +10,4 @@
 - 上游只读，setup-production.mjs 校验锁定 Node/commit/制品及 product-lock.json。
 - 新增生产文件后同步产品锁摘要；不得改变主 session 的 prompt.test.ts/wire.test.ts。
 - P2 首轮记忆由 pre-step 同批接纳，禁止在 system 首节点前直接 append；后续退场在 runMaintenance 中执行。
-- P3通过jobs持久协调器与生产driver运行提取，固定七工具schema和双端阶段guard。旧工具定义（包括同名但参数变化）epoch须显式人工重置后升级；P4增加budget/summary/rotation-tail，冻结数据库人格版本；不启用stock compaction或改旧主历史。
+- P3通过jobs持久协调器与生产driver运行提取，固定十工具schema和双端阶段guard。旧工具定义（包括同名但参数变化）epoch须显式人工重置后升级；P4增加budget/summary/rotation-tail，冻结数据库人格版本；不启用stock compaction或改旧主历史。

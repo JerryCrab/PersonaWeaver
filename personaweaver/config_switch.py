@@ -26,6 +26,12 @@ def require_idle(app):
 
 
 def reset_scope(c, key, reason):
+    from .evolution import finish
+    for e in c.execute("SELECT e.job_id FROM persona_evolutions e JOIN jobs j ON j.operation_id=e.job_id WHERE j.scope=? AND e.status IN ('pending','running')",(key,)).fetchall():finish(c,e[0],'interrupted')
+    # New empty epoch and cleanup intent commit together. The collector installs
+    # the successor's native session before releasing registered old images.
+    c.execute("INSERT OR IGNORE INTO media_cleanup SELECT session_id,'pending','' FROM scopes WHERE scope=?",(key,))
+    c.execute("INSERT OR IGNORE INTO media_cleanup SELECT new_session,'pending','' FROM rotations WHERE scope=? AND status!='complete'",(key,))
     # Retired epochs never remain eligible for recall recovery or model writes.
     c.execute("UPDATE rotations SET status='cancelled',error=? WHERE scope=? AND status!='complete'",(reason,key))
     c.execute('DELETE FROM scope_pressure WHERE scope=?',(key,))

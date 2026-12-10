@@ -34,3 +34,12 @@ TS的`product-driver.ts`拥有agent句柄、每scope执行链、在途RPC、取�
 后台的`request-ui.js`管理会话切换、generation、轮询、取消和翻页；`request-card.js`管理每张卡片的懒加载详情与局部revision；`request-render.js`只根据传入的实际请求body呈现文本、参数和原图。详情读取实时query/generation，过期响应不能覆盖新会话。展开节点仍跨轮询复用，完整输出可更新而不重读原图body。
 
 新增TS模块须进入product-lock和wheel资源；静态JS须进入server的STATIC白名单及打包资源。快速合同测试会检查锁资源和JS import的实际可服务性，不能仅凭源码导入成功认定解包可运行。
+
+## v4.0.2 图片与附加工具
+
+media-lifecycle.ts在宿主维护边界管理版本化journal、每位置ID、描述覆盖、image工具结果与surface替换。Python拥有scope/epoch授权与已提交轮换后的media_cleanup账本，Node只删除自己登记的无有效引用附件。十工具固定全量schema；read_image/draw_cards仅主会话，三个写工具仅对应提取阶段。cards.py启动校验固定用户decks.json（不存在时加载包内默认目录），以系统随机源抽取配置中的牌堆并在SQLite事务内保存operation结果。记忆搜索和自动召回共享recall.retrieve，不引入向量库。
+
+
+## v4.0.3 人格演化
+
+jobs保存摘要与演化输入快照；evolution事务控制单次OCC提交与终态屏障；rotation仅在终态后冻结候选人格。生产dsh evolve在原提取分支只运行一次模型步骤，通过原生pre-step终止后续请求。

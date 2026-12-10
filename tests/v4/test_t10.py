@@ -186,42 +186,36 @@ app.send(r['session_id'],{'messages':[{'text':'one'},{'text':'two'},{'text':'thr
 
 class ContractTests(unittest.TestCase):
     def test_all_examples_and_generated_schema(self):
-        for example in CONTRACT['examples']:
-            validate_operation(example)
-            from DeepSeekRP.personaweaver.memory_contract import external_operation
-            self.assertIn(external_operation(example),prompt_contract(example['kind'])['examples'])
-        tools=json.loads(Path('agent_runtime/contracts/product-tools.json').read_text())
         from DeepSeekRP.personaweaver.memory_contract import WRITE_TOOLS,write_schema,external_operation,normalize_write
+        tools=json.loads(Path('agent_runtime/contracts/product-tools.json').read_text())
         self.assertNotIn('apply_memory',[t['name'] for t in tools])
         for name,kind in WRITE_TOOLS.items():
             tool=next(t for t in tools if t['name']==name);self.assertEqual(tool['parameters'],write_schema(kind))
-            self.assertIn(kind+' memory extraction stage',tool['description'])
+            self.assertIn(kind,tool['description']);self.assertGreater(len(tool['description']),100)
             self.assertNotIn('oneOf',json.dumps(tool));self.assertNotIn('anyOf',json.dumps(tool))
             for example in CONTRACT['examples']:
-                if example['kind']==kind:normalize_write(name,external_operation(example))
+                if example['kind']==kind:
+                    args=external_operation(example);normalize_write(name,args)
+                    self.assertIn(args,prompt_contract(kind)['examples'])
+
     def test_split_external_schema_rejects_cross_kind_shapes_and_action_misuse(self):
-        from DeepSeekRP.personaweaver.memory_contract import WRITE_TOOLS,normalize_write,external_operation
-        for tool,kind in WRITE_TOOLS.items():
-            example=next(x for x in CONTRACT['examples'] if x['kind']==kind and 'action' not in x['value'])
-            args=external_operation(example)
-            invalid=[{**args,'kind':kind},{**args,'expected_revision':True},{**args,'value':{}},
-                     {**args,'action':'delete'},{**args,'sources':[]},{'id':args['id'],'expected_revision':0}]
-            if kind!='event':invalid.append({**args,'action':'merge'})
-            else:invalid.append({**args,'action':'merge','sources':[]})
-            for value in invalid:
-                with self.subTest(tool=tool,value=value),self.assertRaises(ValueError):normalize_write(tool,value)
-            normalize_write(tool,dict(id=args['id'],expected_revision=1,action='delete'))
+        from DeepSeekRP.personaweaver.memory_contract import normalize_write
+        for kind in ('event','profile','knowledge'):
+            args=next(e['parameters'] for e in CONTRACT['examples'] if e['kind']==kind)
+            for invalid in ({**args,'kind':kind},{**args,'expected_revision':True},{**args,'value':{}},{**args,'action':'merge'},{**args,'sources':[]}):
+                with self.subTest(kind=kind,invalid=invalid),self.assertRaises(ValueError):normalize_write('apply_'+kind+'_memory',invalid)
+        for kind in ('event','knowledge'):
+            for action in ('apply','delete','merge'):
+                with self.assertRaises(ValueError):normalize_write('apply_'+kind+'_memory',dict(action=action))
 
     def test_invalid_each_kind_action_limits_and_types(self):
-        examples={e['kind']:e for e in CONTRACT['examples'] if 'action' not in e['value']}
+        from DeepSeekRP.personaweaver.memory_contract import normalize_write
+        examples={e['kind']:e['parameters'] for e in CONTRACT['examples'] if 'value' in e['parameters']}
         invalid=[]
-        for kind,base in examples.items():
-            for field,value in [('expected_revision',True),('id',''),('kind','short')]:invalid.append({**base,field:value})
-            invalid.extend([{**base,'value':{**base['value'],'extra':True}}, {**base,'value':{'action':'delete','entries':[]}}, {**base,'value':{'action':'invent'}}])
         event=examples['event'];profile=examples['profile'];knowledge=examples['knowledge']
-        invalid += [{**event,'value':{**event['value'],'summary':'x'*8001}}, {**event,'value':{**event['value'],'period_end':'bad'}}, {**profile,'value':{'entries':[{'category':'alias','basis':'self_report','text':'x'*41}]}}, {**profile,'value':{'entries':[{'category':'preference','basis':'self_report','text':'x'}]*11}}, {**knowledge,'value':{'entries':[{'category':'term_definition','basis':'self_report','text':'x'}]}}, {**knowledge,'id':'other'}, {**event,'value':{**event['value'],'entries':[{'source_refs':['x']}]}}]
-        for value in invalid:
-            with self.subTest(value=value),self.assertRaises(ValueError):validate_operation(value)
+        invalid += [('event',{**event,'value':{**event['value'],'summary':'x'*8001}}),('event',{**event,'value':{**event['value'],'period_end':'bad'}}),('event',{**event,'value':{**event['value'],'memory_status':'deleted'}}),('profile',{**profile,'value':{'entries':[{'category':'alias','basis':'self_report','text':'x'*41}]}}),('profile',{**profile,'value':{'entries':[{'category':'preference','basis':'self_report','text':'x'}]*101}}),('knowledge',{**knowledge,'value':{'category':'term_definition','basis':'self_report','text':'x'}}),('knowledge',{**knowledge,'id':'scope'}),('event',{**event,'value':{**event['value'],'entries':[{'source_refs':['x']}]}})]
+        for kind,value in invalid:
+            with self.subTest(value=value),self.assertRaises(ValueError):normalize_write('apply_'+kind+'_memory',value)
 
 
 class MigrationTests(unittest.TestCase):

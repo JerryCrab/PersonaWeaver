@@ -12,6 +12,17 @@ async function overview(){const root=heading('总览与控制');const data=await
  if(data.epoch_blocks?.length)root.append(el('p',{role:'alert',text:'工具合同已升级，需要人工新会话。请全局暂停并等待空闲，在记忆页重置受影响域的当前上下文。重置取消排队输入、未完成提取与退场任务；旧上下文保留离线但不再接续，记忆库保留。'}));
  root.append(el('p',{text:'容量触顶时输入有界排队；总结可能丢失语义或原图细节，不能替代原始历史。轮换失败不丢弃旧会话，可核查后重试。budget_no_snapshot_manual_reset 表示没有合法完整快照，已停止自动续接；请暂停并等待空闲后人工重置上下文。重置取消排队输入及未完成义务，保留旧日志、交付回执与记忆库。'}));
  for(const task of data.rotations||[])if(task.status==='failed')root.append(el('button',{text:'重试轮换 '+task.job_id,onclick:safe(async()=>{await api('/api/control','POST',{action:'retry_rotation',job_id:task.job_id});await overview()})}));
+ const media=el('section',{'aria-label':'图片缓存与退场'},el('h2',{text:'图片缓存与退场'}),el('p',{text:`受管缓存 ${data.media?.cache_bytes||0} bytes。普通描述不外发；退场恢复不会重新描述或重发群消息。恢复操作需先暂停并等待空闲。`}));
+ for(const session of data.media?.sessions||[])if(session.pending_read_seq!=null&&!session.released){
+  const scope=data.scopes.find(row=>row.session_id===session.session_id);
+  if(scope)media.append(el('button',{text:'恢复回读图片退场 '+session.pending_read_seq,onclick:safe(async()=>{await api('/api/control','POST',{action:'recover_media',scope:scope.scope,input_seq:session.pending_read_seq});await overview()})}));
+ }
+ for(const session of data.media?.sessions||[])for(const batch of session.batches||[]){
+  const scope=data.scopes.find(row=>row.session_id===session.session_id);
+  media.append(el('p',{text:`输入 ${batch.input_seq} · ${batch.status}${batch.error?' · '+batch.error:''} · ${batch.image_ids.length} 张`}),...(!session.released&&scope&&batch.status==='description_committed'?[el('button',{text:'重试图片退场 '+batch.input_seq,onclick:safe(async()=>{await api('/api/control','POST',{action:'recover_media',scope:scope.scope,input_seq:batch.input_seq});await overview()})})]:[]));
+ }
+ if(data.media?.cleanup?.some(item=>item.status==='pending'))media.append(el('button',{text:'重试退役图片回收',onclick:safe(async()=>{await api('/api/control','POST',{action:'retry_media_cleanup'});await overview()})}));
+ root.append(media);
  root.append(connectionSummary(data),await overviewEditor(),el('details',{},el('summary',{text:'输入、交付与运行状态（高级详情）'}),json(data)));}
 async function config(){const root=heading('连接与配置');const snapshot=await api('/api/config');const editor=el('textarea',{value:JSON.stringify({...snapshot.value,permissions:undefined,enabled:undefined,napcat:{...snapshot.value.napcat,bot_id:undefined}},null,2),rows:30,'aria-label':'产品配置'});root.append(configFields(snapshot,editor),el('p',{text:'凭据仅填写环境变量名。NapCat 连接默认关闭；地址为 OneBot WS 服务。普通保存不会重置会话。修改模型请先全局暂停并等待空闲，再明确切换：所有作用域启用新session/generation，取消排队输入、未完成提取及退场任务；旧上下文保留离线但不再注入，记忆库保留。'}),editor,el('button',{text:'保存配置',onclick:safe(async()=>{const saved=await api('/api/config','PUT',parseConfig(snapshot,editor),{'If-Match':snapshot.revision});notify('配置已保存。'+(saved.application?.connection_error?'平台连接应用失败，请查看总览并核查环境变量/端口。':saved.application?.web_restart_required?'管理服务监听参数将在重启后生效。':'运行参数已受理；模型和平台连通状态请分别验证。'));await config()})}),el('button',{text:'明确重置会话并切换模型',onclick:safe(async()=>{if(!window.confirm('确认重置全部活动上下文并取消排队输入、未完成提取与退场任务？旧历史保留离线，不会接续到新会话。'))return;await api('/api/control','POST',{action:'switch_configuration',operation_id:crypto.randomUUID(),revision:snapshot.revision,value:parseConfig(snapshot,editor),confirm_reset:true});notify('配置已切换，仍暂停；新会话将在下次处理时加载新配置');await config()})}),el('button',{text:'继续未完成配置切换',onclick:safe(async()=>{await api('/api/control','POST',{action:'resume_config_switch'});notify('配置切换已完成，仍暂停');await config()})}));}
 async function memory(){const root=heading('记忆浏览');const selection=await scopeSelector('记忆'),kind=select('记忆类型',['event','profile','knowledge']);const output=el('section');selection.onChange(()=>output.replaceChildren());root.append(el('p',{text:'记忆保留内容和版本，不提供逐条来源树。当前不提供人工记忆编辑、删除或清空，也不承诺个人数据的全介质擦除。模型提取的撤销记录保留版本历史。'}),el('form',{onsubmit:safe(async event=>{event.preventDefault();const query=new URLSearchParams({...selection.values(),kind:kind.field.value});const result=await selection.read('/api/memory?'+query);output.replaceChildren(el('p',{text:result.items.length?`共 ${result.items.length} 条记录（每页最多 50 条）`:'此作用域暂无该类记忆'}),...result.items.map(item=>el('article',{class:'card'},el('h2',{text:item.display_name||item.person_id||item.event_id||item.entry_id}),el('p',{text:item.summary||item.text||item.legacy_description||'人物画像'}),el('small',{text:`版本 ${item.revision??'历史段落'} · ${item.memory_status||item.status||'保留'}`}),el('button',{text:'查看内容',type:'button',onclick:safe(async()=>{const detail=new URLSearchParams(query);detail.set('id',item.person_id||item.event_id||item.entry_id);const value=await selection.read('/api/memory?'+detail);let box=output.querySelector('.detail');if(!box){box=el('section',{class:'detail'});output.append(box)}box.replaceChildren(el('h2',{text:'记忆内容'}),...(value.entries||[]).map(entry=>el('p',{text:`${entry.category} · ${entry.status}：${entry.text}`})),value.legacy_description?el('p',{text:value.legacy_description}):null,value.summary?el('p',{text:value.summary}):null,json(value),...(['event'].includes(kind.field.value)?[el('button',{text:'查看事件历史版本',onclick:safe(async()=>{detail.set('history','1');box.append(json(await selection.read('/api/memory?'+detail)))})})]:[]))})}))))})},selection.node,kind.node,el('button',{type:'submit',text:'浏览记忆'})),output);await maintenance(root);}
@@ -45,22 +56,33 @@ async function persona(){
  selection.onChange(()=>{snapshot=null;panel.replaceChildren()});
  const required=['姓名','身份','性格','说话风格','兴趣话题','安全守则'];
  function draw(){
-  const value=structuredClone(snapshot.value),fields=el('div');
+  const value=structuredClone(snapshot.value),ids=Object.fromEntries(snapshot.structure.sections.map(s=>[s.name,s.entries.map(e=>e.id)])),fields=el('div');
   const render=()=>{fields.replaceChildren();for(const key of [...required,...Object.keys(value).filter(k=>!required.includes(k))]){
    const section=el('section',{class:'card'},el('h2',{text:key}));
    if(snapshot.guidance[key])section.append(el('p',{text:snapshot.guidance[key]}));
    if(Array.isArray(value[key])){
     value[key].forEach((text,i)=>{const edit=input(key+' 第'+(i+1)+'条',text);edit.field.oninput=()=>value[key][i]=edit.field.value;
-     section.append(el('div',{},edit.node,el('button',{text:'上移',type:'button',onclick:()=>{if(i){[value[key][i-1],value[key][i]]=[value[key][i],value[key][i-1]];render()}}}),el('button',{text:'下移',type:'button',onclick:()=>{if(i+1<value[key].length){[value[key][i+1],value[key][i]]=[value[key][i],value[key][i+1]];render()}}}),el('button',{text:'删除条目',type:'button',onclick:()=>{value[key].splice(i,1);render()}}))) });
+     section.append(el('div',{},edit.node,el('button',{text:'上移',type:'button',onclick:()=>{if(i){[value[key][i-1],value[key][i]]=[value[key][i],value[key][i-1]];[ids[key][i-1],ids[key][i]]=[ids[key][i],ids[key][i-1]];render()}}}),el('button',{text:'下移',type:'button',onclick:()=>{if(i+1<value[key].length){[value[key][i+1],value[key][i]]=[value[key][i],value[key][i+1]];[ids[key][i+1],ids[key][i]]=[ids[key][i],ids[key][i+1]];render()}}}),el('button',{text:'删除条目',type:'button',onclick:()=>{value[key].splice(i,1);ids[key].splice(i,1);render()}}))) });
     if(!value[key].length)section.append(el('p',{text:'列表为空，固定说明仍保留。'}));
-    section.append(el('button',{text:'添加条目',type:'button',onclick:()=>{value[key].push('');render()}}));
+    section.append(el('button',{text:'添加条目',type:'button',onclick:()=>{value[key].push('');ids[key].push(null);render()}}));
    }else{const edit=el('textarea',{'aria-label':key,rows:key==='姓名'?1:4,value:value[key]});edit.oninput=()=>value[key]=edit.value;section.append(edit)}
-   if(!required.includes(key))section.append(el('button',{text:'删除自定义字段',type:'button',onclick:()=>{delete value[key];render()}}));fields.append(section);
+   if(!required.includes(key))section.append(el('button',{text:'删除自定义字段',type:'button',onclick:()=>{delete value[key];delete ids[key];render()}}));fields.append(section);
   }};render();
   const extra=input('自定义字段名'),kind=select('自定义字段类型',['文本','列表']);
   panel.replaceChildren(el('p',{text:`机器人 ${snapshot.bot_id} · 已保存版本 ${snapshot.revision}。保存只影响新epoch；旧会话和在途任务不变。`}),json(snapshot.epochs),fields,extra.node,kind.node,
-   el('button',{text:'添加自定义字段',onclick:safe(async()=>{const key=extra.field.value.trim();if(!key||Object.hasOwn(value,key))throw Error('字段为空或重名');value[key]=kind.field.value==='列表'?[]:'';render()})}),
-   el('button',{text:'保存人格新版本',onclick:safe(async()=>{selection.requireWrite();snapshot=await api('/api/persona','PUT',{bot_id:snapshot.bot_id,revision:snapshot.revision,value});notify('人格已保存，仅新epoch采用');draw()})}));
+   el('button',{text:'添加自定义字段',onclick:safe(async()=>{const key=extra.field.value.trim();if(!key||Object.hasOwn(value,key))throw Error('字段为空或重名');value[key]=kind.field.value==='列表'?[]:'';ids[key]=kind.field.value==='列表'?[]:[null];render()})}),
+   el('button',{text:'保存人格新版本',onclick:safe(async()=>{selection.requireWrite();snapshot=await api('/api/persona','PUT',{bot_id:snapshot.bot_id,revision:snapshot.revision,value,ids});notify('人格已保存，仅新epoch采用');draw()})}));
+  panel.append(el('button',{text:'查看全部人格版本、差异与演化记录',onclick:safe(async()=>{
+   const history=await api('/api/persona/history?'+new URLSearchParams({bot_id:snapshot.bot_id}));
+   const records=el('section',{class:'card'},el('h2',{text:`人格历史（${history.versions.length} 个完整版本，${history.proposals.length} 次演化）`}),json(history.epochs));
+   records.append(el('p',{text:'演化材料仅包含压缩任务 cursor 之前的有效上下文；已退场原文/原图不会复活，边界后新消息不包含。明显账号检查不能识别所有隐晦成员描述，请检查提案与版本。'}));
+   for(const version of history.versions)records.append(el('details',{},el('summary',{text:`版本 ${version.revision} · ${version.source}`}),json(version),el('button',{text:'预览回退到此版',onclick:safe(async()=>{
+    const body={bot_id:snapshot.bot_id,target_revision:version.revision,revision:snapshot.revision};
+    const preview=await api('/api/persona/rollback','POST',{...body,preview:true});
+    const confirmation=el('section',{},json(preview),el('button',{text:'确认回退并创建新版本',onclick:safe(async()=>{selection.requireWrite();snapshot=await api('/api/persona/rollback','POST',body);notify('回退已创建递增新版本，旧epoch不变');draw()})}));records.append(confirmation);
+   })})));
+   records.append(el('h3',{text:'演化阶段（含未应用提案）'}),json(history.proposals));panel.append(records);
+  })}));
   for(const old of snapshot.imports||[])panel.append(el('section',{class:'card'},el('h2',{text:'旧人格原文 · 显式导入'}),el('p',{text:old.original_text}),el('button',{text:'确认保留原文并导入此机器人',onclick:safe(async()=>{selection.requireWrite();snapshot=await api('/api/persona','POST',{bot_id:snapshot.bot_id,revision:snapshot.revision,operation_id:old.operation_id});notify('原文已作为自定义字段保存，新epoch采用');draw()})})));
  }
  root.append(el('p',{text:'同一机器人在各作用域共享保存的人格，不同机器人隔离。必填字段不能删除；兴趣话题与安全守则的引导说明固定。'}),el('form',{onsubmit:safe(async e=>{e.preventDefault();snapshot=await selection.read('/api/persona?'+new URLSearchParams(selection.values()));draw()})},selection.node,el('button',{type:'submit',text:'查看人格'})),panel);

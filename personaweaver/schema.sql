@@ -189,7 +189,7 @@ CREATE TRIGGER profile_capacity_insert
               WHERE bot_id=NEW.bot_id AND scope_type=NEW.scope_type AND scope_id=NEW.scope_id
               AND person_id=NEW.person_id AND entry_id<>NEW.entry_id
               AND in_current=1 AND status IN ('active','disputed')
-            )>=10 THEN RAISE(ABORT,'profile capacity exceeded') END;
+            )>=100 THEN RAISE(ABORT,'profile capacity exceeded') END;
           END;
 CREATE TRIGGER profile_capacity_update
           BEFORE UPDATE ON profile_entries
@@ -200,7 +200,7 @@ CREATE TRIGGER profile_capacity_update
               WHERE bot_id=NEW.bot_id AND scope_type=NEW.scope_type AND scope_id=NEW.scope_id
               AND person_id=NEW.person_id AND entry_id<>NEW.entry_id
               AND in_current=1 AND status IN ('active','disputed')
-            )>=10 THEN RAISE(ABORT,'profile capacity exceeded') END;
+            )>=100 THEN RAISE(ABORT,'profile capacity exceeded') END;
           END;
 CREATE UNIQUE INDEX idx_profile_preferred_address
       ON profile_entries(bot_id,scope_type,scope_id,person_id)

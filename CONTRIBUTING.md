@@ -1,6 +1,6 @@
 # 开发验证：默认 fast，显式 full
 
-普通编辑和本地 commit 默认运行 fast，并补充受影响专项；版本更新、push 前或用户明确要求时运行 full。不自动提交或推送。
+普通开发、版本更新、打包、独立验收和本地 commit 默认运行 fast，并补充受影响专项。**full 仅在准备 push 远端之前，或用户明确要求时运行**；不得因版本更新、发布门槛或开发完成自行启动 full。不自动提交或推送。
 
 ## 环境与入口
 
@@ -8,7 +8,7 @@
 
 ```sh
 .venv/bin/python scripts/test.py          # 默认 fast
-.venv/bin/python scripts/test.py full     # 完整回归和制品 E2E
+.venv/bin/python scripts/test.py full     # 仅 push 远端前或用户明确要求时：完整回归和制品 E2E
 ```
 
 入口设置 PYTHONPATH，优先使用项目旁 `.tools/node-v24.22.3-linux-x64/bin`，并为本机开发提供默认 DSH_SOURCE。直接运行专项时显式设置 `PYTHONPATH=..` 和 `DSH_SOURCE=/path/to/pinned-built-dsh`。生产安装仍要求显式 DSH_SOURCE，不猜测开发目录。

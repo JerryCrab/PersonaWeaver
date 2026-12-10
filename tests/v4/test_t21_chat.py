@@ -1,5 +1,5 @@
 """T21实际入站规范化→本机HTTP→持久请求快照；无真实平台连接。"""
-import base64,json,unittest
+import base64,hashlib,json,re,unittest
 from pathlib import Path
 from types import SimpleNamespace
 from DeepSeekRP.tests.v4 import test_v401_wire as fixtures
@@ -36,7 +36,7 @@ class ChatWire(unittest.TestCase):
    (dict(base,message_id='image-caption',text='CAPTION_BODY',segments=[image]),['CAPTION_BODY'],['image','chat_text']),
    (nap('natural-identities',[{'type':'text','data':{'text':'bot_id scope_type scope_id bot g'}},{'type':'at','data':{'qq':'bot'}}]),['bot_id scope_type scope_id bot g'],['chat_text','chat_mention'])
   ]
-  first_chat=None
+  first_chat=None;seen_image_ids=set()
   for data,texts,kinds in cases:
    with self.subTest(message=data['message_id']):
     self.app.accept(data,'test');self.app._drain(self.row['scope'])
@@ -53,14 +53,22 @@ class ChatWire(unittest.TestCase):
     self.assertEqual(sum(h['data']['message_id']==data['message_id'] for h,m in chats),1)
     self.assertTrue(set(header['data'])<=set(['sender_id','sender_name','message_id','timestamp','mentions','reply_to','reply_snapshot','text_placement']))
     self.assertEqual(header['control'],dict(reply_policy='require' if data.get('mentions') else 'auto'))
-    parts=[];labels=0
+    parts=[];labels=0;image_ids=[]
     for index,p in enumerate(current['content'][1:],1):
      if p['type']=='input_image':parts.append(('image',p));continue
      try:parsed=json.loads(p['text'])
      except ValueError:
+      if re.fullmatch(r'\[image:img_[a-f0-9]{32}\]',p['text']):
+       self.assertNotIn(p['text'],seen_image_ids);seen_image_ids.add(p['text']);image_ids.append(p['text'])
+       self.assertTrue(current['content'][index+1]['text'].startswith('Image "input-image" (sha256:'))
+       self.assertEqual(current['content'][index+2]['type'],'input_image');continue
       self.assertTrue(p['text'].startswith('Image "input-image" (sha256:'))
-      self.assertEqual(current['content'][index+1]['type'],'input_image');labels+=1;continue
+      self.assertRegex(current['content'][index-1]['text'],r'^\[image:img_[a-f0-9]{32}\]$')
+      image=current['content'][index+1];self.assertEqual(image['type'],'input_image')
+      self.assertIn(hashlib.sha256(base64.b64decode(image['image_url'].split(',',1)[1])).hexdigest(),p['text'])
+      labels+=1;continue
      parts.append((parsed['kind'],parsed))
+    self.assertEqual(len(image_ids),kinds.count('image'))
     self.assertEqual(labels,kinds.count('image')) # 锁定dsh附带的原图标签，不是聊天正文副本
     self.assertEqual([k for k,p in parts],kinds)
     self.assertEqual([p['data']['text'] for k,p in parts if k=='chat_text'],texts)

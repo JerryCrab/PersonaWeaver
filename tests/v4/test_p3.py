@@ -49,31 +49,28 @@ class JobTests(unittest.TestCase):
         self.bind('knowledge')
         with self.assertRaises(PermissionError):self.app.tool(self.session,'complete_memory_stage',{'outcome':'no_change'},'main-stage')
         with self.assertRaises(Conflict):self.tool('complete_memory_stage',dict(outcome='committed'))
-        fake=Mock();fake.process.poll.return_value=None
-        with patch.object(self.app,'dsh',fake):
-            self.jobs.run('job')
-            fake.request.assert_not_called()
-        args=dict(kind='knowledge',id='scope',expected_revision=0,value={'entries':[dict(entry_id='k',category='term_definition',text='term',basis='definition')]})
-        with self.assertRaises(Conflict):self.write(args)
-        self.tool('read_memory',dict(kind='knowledge',id='scope'))
-        with self.assertRaises(PermissionError):self.app.tool(self.session,'apply_knowledge_memory',{},'main')
+        args=dict(action='create',value=dict(category='term_definition',text='term',basis='definition'))
+        with self.assertRaises(PermissionError):self.app.tool(self.session,'apply_knowledge_memory',args,'main')
         with self.assertRaises(PermissionError):self.tool('send_group_message',{'text':'bad'})
-        with self.assertRaises(PermissionError):self.write({**args,'kind':'profile','id':'p'})
-        first=self.write(args,'write');self.assertEqual(first,self.write(args,'write'))
+        with self.assertRaises(PermissionError):self.tool('apply_profile_memory',{},'wrong-stage')
+        first=self.tool('apply_knowledge_memory',args,'write');self.assertEqual(first,self.tool('apply_knowledge_memory',args,'write'))
         self.assertEqual(first['revision'],1)
         with self.assertRaises(Conflict):self.tool('complete_memory_stage',dict(outcome='no_change'))
         self.assertEqual(self.tool('complete_memory_stage',dict(outcome='committed'))['commits'],1)
-        with self.assertRaises(PermissionError):self.write(args,'late')
+        with self.assertRaises(PermissionError):self.tool('apply_knowledge_memory',args,'late')
         self.assertEqual(self.app.memory.read(self.key,'knowledge','scope')['revision'],1)
         with self.app.db.transaction(read_only=True) as c:self.assertEqual(c.execute('SELECT count(*) FROM memory_changes').fetchone()[0],1)
 
     def test_concurrent_admin_edit_requires_reread_and_no_event_dependency(self):
-        self.bind('knowledge');self.tool('read_memory',dict(kind='knowledge',id='scope'))
-        self.app.memory.apply(self.key,'knowledge','scope',0,{'entries':[]},'admin')
-        args=dict(kind='knowledge',id='scope',expected_revision=0,value={'entries':[]})
-        with self.assertRaises(Conflict):self.write(args)
-        self.tool('read_memory',dict(kind='knowledge',id='scope'));args['expected_revision']=1
-        self.assertEqual(self.write(args)['revision'],2)
+        self.bind('knowledge')
+        create=dict(action='create',value=dict(category='term_definition',text='term',basis='definition'))
+        first=self.tool('apply_knowledge_memory',create,'first')
+        self.tool('read_memory',dict(kind='knowledge',id=first['id']))
+        self.tool('apply_knowledge_memory',create,'concurrent')
+        revoke=dict(action='revoke',entry_id=first['id'],expected_revision=1)
+        with self.assertRaises(Conflict):self.tool('apply_knowledge_memory',revoke,'revoke')
+        detail=self.tool('read_memory',dict(kind='knowledge',id=first['id']));revoke['expected_revision']=detail['revision']
+        self.assertEqual(self.tool('apply_knowledge_memory',revoke,'revoke')['revision'],3)
         with self.app.db.transaction(read_only=True) as c:self.assertEqual(c.execute('SELECT count(*) FROM event_versions').fetchone()[0],0)
 
     def test_generation_clear_and_cross_scope_bot_denied(self):
@@ -86,15 +83,14 @@ class JobTests(unittest.TestCase):
         with self.assertRaises(PermissionError):self.write(args)
         with self.assertRaises(PermissionError):self.jobs.retry('job')
 
-    def test_atomic_event_merge_and_no_change(self):
+    def test_event_merge_denied_and_no_change_requires_resolved_errors(self):
         self.bind()
         event=dict(summary='event',period_start='2026-01-01',period_end='2026-01-02')
         self.app.memory.apply(self.key,'event','a',0,event,'a')
-        for kind,id in [('event','a'),('event','b')]:self.tool('read_memory',dict(kind=kind,id=id))
-        args=dict(kind='event',id='b',expected_revision=0,value={**event,'action':'merge','sources':[dict(kind='event',id='a',expected_revision=1)]})
-        self.assertEqual(self.write(args)['merged'][0]['revision'],2)
-        self.assertEqual(self.app.memory.read(self.key,'event','a')['memory_status'],'deleted')
-        self.assertEqual(self.tool('complete_memory_stage',dict(outcome='committed'))['status'],'complete')
+        args=dict(action='merge',id='b',expected_revision=0,value=event,sources=[dict(id='a',expected_revision=1)])
+        with self.assertRaisesRegex(ValueError,'unsupported_action'):self.tool('apply_event_memory',args,'merge')
+        self.assertEqual(self.app.memory.read(self.key,'event','a')['memory_status'],'active')
+        with self.assertRaises(Conflict):self.tool('complete_memory_stage',dict(outcome='no_change'))
         with self.app.db.transaction() as c:c.execute("UPDATE jobs SET phase='profile' WHERE operation_id='job'")
         self.assertEqual(self.tool('complete_memory_stage',dict(outcome='no_change'))['outcome'],'no_change')
 
@@ -114,26 +110,26 @@ class JobTests(unittest.TestCase):
     def test_event_domain_validation_and_profile_deletion_marker(self):
         self.bind();self.tool('read_memory',dict(kind='event',id='e'))
         value=dict(summary='[人物:outsider] wrong',period_start='2026-01-01',period_end='2026-01-02')
-        args=dict(kind='event',id='e',expected_revision=0,value=value)
-        with self.assertRaises(ValueError):self.write(args)
+        args=dict(action='create',value=value)
+        with self.assertRaises(ValueError):self.tool('apply_event_memory',args)
         value['summary']='event';value['period_end']='2025-01-01'
-        with self.assertRaises(ValueError):self.write(args)
+        with self.assertRaises(ValueError):self.tool('apply_event_memory',args)
         value['period_end']='2026-01-02';value['participants']=['foreign']
-        with self.assertRaises(ValueError):self.write(args)
+        with self.assertRaises(ValueError):self.tool('apply_event_memory',args)
         with self.app.db.transaction() as c:c.execute("UPDATE jobs SET phase='profile' WHERE operation_id='job'")
         self.tool('read_memory',dict(kind='profile',id='p'))
         with self.app.db.transaction() as c:c.execute("INSERT INTO deletion_markers VALUES('b','group','g','profile','p',1,'synthetic')")
         with self.assertRaises(Conflict):self.write(dict(kind='profile',id='p',expected_revision=0,value={'entries':[]}))
 
-    def test_t10_delete_requires_existing_and_preserves_entry_history(self):
-        self.bind('knowledge');self.tool('read_memory',dict(kind='knowledge',id='scope'))
-        with self.assertRaises(ValueError):self.write(dict(kind='knowledge',id='scope',expected_revision=0,value={'action':'delete'}),'missing')
-        args=dict(kind='knowledge',id='scope',expected_revision=0,value={'entries':[dict(entry_id='k',category='term_definition',text='meaning',basis='definition')]})
-        self.write(args,'create');self.tool('read_memory',dict(kind='knowledge',id='scope'))
-        with self.assertRaises(ValueError):self.write({**args,'expected_revision':1,'value':{'entries':[]}},'drop-history')
-        result=self.write(dict(kind='knowledge',id='scope',expected_revision=1,value={'action':'delete'}),'delete')
+    def test_knowledge_revoke_preserves_entry_history_and_rejects_bulk_delete(self):
+        self.bind('knowledge')
+        create=dict(action='create',value=dict(category='term_definition',text='meaning',basis='definition'))
+        first=self.tool('apply_knowledge_memory',create,'create')
+        with self.assertRaises(ValueError):self.tool('apply_knowledge_memory',dict(action='delete',id='scope',expected_revision=1),'bulk-delete')
+        self.tool('read_memory',dict(kind='knowledge',id=first['id']))
+        result=self.tool('apply_knowledge_memory',dict(action='revoke',entry_id=first['id'],expected_revision=1),'revoke')
         self.assertEqual(result['revision'],2)
-        value=self.app.memory.read(self.key,'knowledge','scope');self.assertEqual((value['entries'][0]['entry_id'],value['entries'][0]['status']),('k','revoked'))
+        value=self.app.memory.read(self.key,'knowledge','scope');self.assertEqual((value['entries'][0]['entry_id'],value['entries'][0]['status']),(first['id'],'revoked'))
 
     def test_split_python_denial_matrix_has_details_and_zero_write_effects(self):
         from DeepSeekRP.personaweaver.write_errors import WriteDenied

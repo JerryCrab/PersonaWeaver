@@ -27,6 +27,8 @@ class AdminService:
             data['epoch_blocks']=[dict(r) for r in c.execute('SELECT s.scope,s.session_id,b.error FROM scopes s JOIN epoch_blocks b ON b.session_id=s.session_id')]
         from .config_switch import pending
         record = pending(self.app)
+        from .media_status import status as media_status
+        data['media']=media_status(self.app)
         data['configuration_switch'] = {'operation_id': record['operation_id'], 'status': record['status']} if record else None
         data['connection_application']=self.app.connection_application
         data['enabled'] = self.app.config.get()['enabled']
@@ -88,6 +90,22 @@ class AdminService:
 
     def _control(self, actor, body):
         action = body['action']
+        if action=='retry_media_cleanup':
+            from .config_switch import require_idle
+            require_idle(self.app)
+            self.app.collect_media()
+            self.audit(actor,action)
+            return self.status(actor)
+        if action=='recover_media':
+            from .config_switch import require_idle
+            require_idle(self.app)
+            row=self.app.control.scope(body['scope'])
+            dsh=self.app._ensure_dsh()
+            if row['session_id'] not in self.app.opened:
+                dsh.request('open',session=row['session_id'],resume=True);self.app.opened.add(row['session_id'])
+            result=dsh.request('media_recover',session=row['session_id'],seq=body['input_seq'])
+            self.audit(actor,action)
+            return result
         if action in ('start', 'pause'):
             snapshot = self.app.config.snapshot()
             snapshot['value']['enabled'] = action == 'start'

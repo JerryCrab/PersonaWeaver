@@ -1,11 +1,13 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "personaweaver"
-version = "4.0.1"
+version = "4.0.3"
 requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 dependencies = ["websockets==16.1.1"]
 
 [project.scripts]
@@ -16,4 +18,4 @@ packages = ["DeepSeekRP", "DeepSeekRP.personaweaver", "DeepSeekRP.adapters", "De
 package-dir = {DeepSeekRP = "."}
 
 [tool.setuptools.package-data]
-DeepSeekRP = ["README.md", "CONTRIBUTING.md", "docs/*.md", "scripts/verify_migration.py", "personaweaver/*.sql", "personaweaver/*.json", "adapters/web/static/*", "agent_runtime/profiles/product.ts", "agent_runtime/plugins/product.ts", "agent_runtime/plugins/retirement.ts", "agent_runtime/plugins/budget.ts", "agent_runtime/plugins/summary.ts", "agent_runtime/plugins/rotation-tail.ts", "agent_runtime/plugins/history.ts", "agent_runtime/plugins/limits.ts", "agent_runtime/plugins/original-image.ts", "agent_runtime/plugins/context-payload.ts", "agent_runtime/plugins/request-evidence.ts", "agent_runtime/contracts/product-tools.json", "agent_runtime/contracts/product-ipc.json", "agent_runtime/scripts/product-driver.ts", "agent_runtime/scripts/driver-observation.ts", "agent_runtime/runtime-lock.json", "agent_runtime/product-lock.json", "agent_runtime/scripts/setup-production.mjs", "agent_runtime/package.json"]
+DeepSeekRP = ["LICENSE", "README.md", "CONTRIBUTING.md", "docs/*.md", "scripts/verify_migration.py", "personaweaver/*.sql", "personaweaver/*.json", "adapters/web/static/*", "agent_runtime/profiles/product.ts", "agent_runtime/plugins/product.ts", "agent_runtime/plugins/retirement.ts", "agent_runtime/plugins/budget.ts", "agent_runtime/plugins/summary.ts", "agent_runtime/plugins/rotation-tail.ts", "agent_runtime/plugins/history.ts", "agent_runtime/plugins/limits.ts", "agent_runtime/plugins/original-image.ts", "agent_runtime/plugins/media-lifecycle.ts", "agent_runtime/plugins/context-payload.ts", "agent_runtime/plugins/request-evidence.ts", "agent_runtime/contracts/product-tools.json", "agent_runtime/contracts/product-ipc.json", "agent_runtime/scripts/product-driver.ts", "agent_runtime/scripts/driver-observation.ts", "agent_runtime/runtime-lock.json", "agent_runtime/product-lock.json", "agent_runtime/scripts/setup-production.mjs", "agent_runtime/package.json"]

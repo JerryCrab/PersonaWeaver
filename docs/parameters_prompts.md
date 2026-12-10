@@ -90,3 +90,18 @@ scope 字段在数据库控制目录而非 config.json：bot_id、scope_type（g
 | `context_extract_notice` | 冻结提取分支角色说明 | 新 epoch；提取分支沿用父 epoch 冻结值 |
 
 任务领取/attempt 与首次模板冻结同事务提交，补提醒计数与模板绑定也同事务提交。后台展示保存版本和最近绑定版本；不能把保存成功理解为活动上下文已经更换。首部顺序与角色见 [记忆机制](memory.md)，导出/导入见 [管理台](web_admin.md#配置与提示资产)。
+
+## v4.0.2 补充
+
+media.describe_threshold默认3（1–600整数，严格大于触发），media.cache_bytes默认268435456（1048576–4294967296）。旧Prompt保留并标记合同审查：事件create和知识create无需预读，知识revoke按entry_id精读CAS，人物current上限100。图片描述为内部assistant，群工具同轮可用；普通正文从不自动群发。
+
+### 静态牌堆与许可
+
+牌堆不是运行时可写参数：停机编辑`<data-dir>/decks.json`、重启校验加载，用户文件整体替代包内默认且升级不覆盖。完整JSON示例、schema v1及错误见[静态牌堆配置](card_decks.md)。升级前备份该文件；管理台资产包不包含它。项目许可证为GPL-3.0-only，安装包附顶层LICENSE；依赖许可分别保留。
+
+R402-1新增纠错说明已进入extract_common默认模板：保留failure_id，用create.corrects_failures显式修正同一候选，不允许无关成功掩盖失败。持久旧Prompt不被自动覆盖；上线前审查旧模板，变更后的工具schema仍要求显式新epoch/任务。
+
+
+## v4.0.3 人格演化
+
+新增 persona_evolution 纯文本模板，阶段首次进入冻结完整正文及revision。演化复用 extract 输出预算/超时，完整人格、schema及输出预留全部计入预算，超限整阶段skipped_budget，不截断。

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PersonaWeaver static deck catalog v1",
+  "description": "UTF-8 JSON <=4 MiB. Duplicate JSON keys are rejected. deck_id and deck selectors (ID/name/alias) must be unique across decks; card_id unique within each deck. Additional semantic checks enforced at startup.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "decks"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "decks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deck_id",
+          "name",
+          "cards"
+        ],
+        "properties": {
+          "deck_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+          },
+          "aliases": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+            }
+          },
+          "provenance": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+          },
+          "cards": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "card_id",
+                "name"
+              ],
+              "properties": {
+                "card_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 12000,
+                  "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                },
+                "orientations": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "upright",
+                    "reversed"
+                  ],
+                  "properties": {
+                    "upright": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 12000,
+                      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                    },
+                    "reversed": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 12000,
+                      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+                    }
+                  }
+                }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "text"
+                  ]
+                },
+                {
+                  "required": [
+                    "orientations"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

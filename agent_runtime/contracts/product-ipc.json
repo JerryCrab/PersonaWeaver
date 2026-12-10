@@ -4,7 +4,7 @@
   "administration_feature": "p5-prompts-history-1",
   "domain": {
     "transport": "authenticated loopback HTTP POST /domain",
-    "authority": "SQLite session/scope/role/phase/generation; fixed seven tools and two-sided guard",
+    "authority": "SQLite session/scope/role/phase/generation; fixed ten tools and two-sided guard",
     "limit_bytes": 1048576
   },
   "management": {
@@ -12,7 +12,9 @@
     "history": "session_history reads native persistence only; event offset and context_offset independently page one fixed boundary; effective surface uses native pure projection; current live consistency is explicit; no Agent creation/resume/flush",
     "prompts": "immutable SQLite versions; epoch/job/operation freezes before first use; no history rewriting",
     "limits": "config.transport.ipc_max_bytes (default 64MiB UTF-8 JSONL); request_status/cancel_request bypass session queue; queued cancellation does not cancel running turn",
-    "deadlines": "per-stage total deadline plus cancellation grace; await native idle and domain settlement; on forced exit revoke process domain token before retry"
+    "deadlines": "per-stage total deadline plus cancellation grace; await native idle and domain settlement; on forced exit revoke process domain token before retry",
+    "media": "media_status reads journal; media_recover retries completed-description retirement only; release_media follows committed epoch retirement and closed extraction tasks",
+    "evolution": "evolve: existing frozen extraction child, one model request after saved summary; native pre-step rejection stops continuation; SQLite terminal before candidate freeze"
   },
   "host": {
     "transport": "authenticated loopback WS",
@@ -36,5 +38,7 @@
     },
     "wire": "product owns original inline bytes; final serialized Responses JSON <= configured 40MiB (hard 48MiB); no Files or silent image replacement",
     "configuration_upgrade": "version4 additive; retain old custom values; missing stage outputs inherit old max_tokens; rollback whole pre-upgrade state with matching code"
-  }
+  },
+  "v402_feature_version": 1,
+  "v403_feature_version": 1
 }

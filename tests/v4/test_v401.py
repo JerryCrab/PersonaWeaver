@@ -100,7 +100,7 @@ class V401Assets(unittest.TestCase):
     self.assertNotEqual(row['session_id'],old[row['scope']]);self.assertFalse(row['enabled']);self.assertTrue(row['silent'])
    with self.app.db.transaction(read_only=True) as c:
     self.assertEqual(c.execute('SELECT count(*) FROM epoch_personas').fetchone()[0],2)
-    self.assertEqual(c.execute('SELECT count(*) FROM context_contracts WHERE version=3').fetchone()[0],2)
+    self.assertEqual(c.execute('SELECT count(*) FROM context_contracts WHERE version=5').fetchone()[0],2)
  def test_head_preview_cas_and_frozen_prompt(self):
   from DeepSeekRP.personaweaver.context_head import preview
   from DeepSeekRP.personaweaver.admin_memory import maintain
@@ -125,7 +125,7 @@ class V401Assets(unittest.TestCase):
   with self.app.db.transaction(read_only=True) as c:self.assertEqual(c.execute("SELECT status FROM model_requests WHERE id='interrupted'").fetchone()[0],'uncertain')
   path.write_bytes(b'corrupt');self.assertEqual(verify(self.app.root)['invalid'],1)
  def test_explicit_other_bot_mapping_and_frozen_task(self):
-  package=assets.export(self.app,'bot',['persona','prompts']);package['sections']['persona']['value']['姓名']='映射人格'
+  package=assets.export(self.app,'bot',['persona','prompts']);package['sections']['persona']['value']['姓名']='映射人格';package['sections']['persona'].pop('structure')  # explicit legacy text-only import
   self.app.control.configure_scope('other','private','synthetic','test',False);cfg=self.app.config.snapshot();cfg['value']['napcat']['bot_id']='other';self.app.config.update(cfg['value'],cfg['revision'])
   frozen=self.app.prompts.freeze('job:synthetic');body=dict(package=package,bot_id='other',sections=['persona','prompts'],operation_id='mapped');body['preview']=assets.preview(self.app,body)['preview'];assets.apply(self.app,body)
   self.assertEqual(self.app.personas.get('other')['value']['姓名'],'映射人格');self.assertNotEqual(self.app.personas.get('bot')['value']['姓名'],'映射人格');self.assertEqual(self.app.prompts.freeze('job:synthetic'),frozen)

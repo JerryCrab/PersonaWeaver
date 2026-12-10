@@ -10,12 +10,21 @@ import uuid
 
 
 class DshManager:
-    def __init__(self, node, config, root, domain_url, token, settle=None):
+    def __init__(self, node, config, root, domain_url, token, settle=None, *, catalog=None):
         self.settle, self.domain_token = settle, token
         self.config = json.loads(Path(config).read_text())
+        from .cards import catalog_description, load_decks
+        # Pass only catalog metadata, never card bodies. A file avoids environment
+        # size limits for large catalogs; the child reads it once before registration.
+        root = Path(root)
+        root.mkdir(parents=True, exist_ok=True)
+        deck_path = root / 'deck-tool-description.json'
+        deck_path.write_text(json.dumps(catalog_description(
+            catalog if catalog is not None else load_decks(Path(config).parent)),
+            ensure_ascii=False), encoding='utf-8')
         directory = Path(__file__).resolve().parents[1] / 'agent_runtime'
         env = dict(os.environ, PW_CONFIG_PATH=str(config), PW_SESSION_ROOT=str(root),
-                   PW_DOMAIN_URL=domain_url, PW_DOMAIN_TOKEN=token, DSH_HOME=str(root))
+                   PW_DECK_DESCRIPTION_PATH=str(deck_path.resolve()), PW_DOMAIN_URL=domain_url, PW_DOMAIN_TOKEN=token, DSH_HOME=str(root))
         # 启动前核对精确 Node、上游制品和产品 profile，不允许浮动升级。
         subprocess.run([node, 'scripts/setup-production.mjs'], cwd=directory, env=env,
                        check=True, timeout=30, stdout=subprocess.DEVNULL)
@@ -57,7 +66,7 @@ class DshManager:
 
     def request(self, method, timeout=None, **args):
         execution=self.config.get('execution', {})
-        phase='extract' if method=='extract_stage' else 'summary' if method=='summarize' else 'chat' if method in ('prompt','continue','remind') else None
+        phase='extract' if method in ('extract_stage','evolve') else 'summary' if method=='summarize' else 'chat' if method in ('prompt','continue','remind') else None
         if timeout is None:
             timeout=execution.get(phase+'_deadline_seconds',1800 if phase in ('extract','summary') else 600)+execution.get('cancel_grace_seconds',10) if phase else execution.get('rpc_timeout_seconds',30)
         ident = uuid.uuid4().hex

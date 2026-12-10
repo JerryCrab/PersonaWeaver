@@ -27,6 +27,8 @@ class Application:
 
     def __init__(self, data_dir, node="node"):
         self.root = Path(data_dir).resolve()
+        from .cards import load_decks
+        self.decks = load_decks(self.root)
         self.root.mkdir(parents=True, exist_ok=True)
         os.chmod(self.root, 0o700)
         self.lock_file = open(self.root / "writer.lock", "a+")
@@ -37,6 +39,7 @@ class Application:
             raise RuntimeError("data_directory_in_use")
         self.config = ConfigService(self.root / "config.json")
         self.db = Database(self.root / "memory.sqlite")
+        with self.db.transaction() as c:c.execute("UPDATE media_cleanup SET error='' WHERE status='pending'")
         from .prompts import Prompts
 
         self.prompts = Prompts(self.db)
@@ -202,6 +205,7 @@ class Application:
                 self.domain.url,
                 self.domain.token,
                 settle=self.domain.settle,
+                catalog=self.decks,
             )
             return self.dsh
 
@@ -237,6 +241,36 @@ class Application:
         if self.stopped.is_set() or not self.config.get()["enabled"]:
             raise PermissionError("service_paused")
         return self.control.accept(prepared, adapter)
+
+    def collect_media(self):
+        with self.db.transaction(read_only=True) as c:
+            sessions=[r[0] for r in c.execute("SELECT session_id FROM media_cleanup WHERE status='pending'")]
+        for session in sessions:
+            with self.db.transaction(read_only=True) as c:
+                if c.execute("SELECT 1 FROM scopes WHERE session_id=? UNION SELECT 1 FROM jobs WHERE session_id=? AND status IN ('queued','running')",(session,session)).fetchone():continue
+            try:
+                from .media_status import status as media_status
+                registered=any(s['session_id']==session for s in media_status(self)['sessions'])
+                if not registered:
+                    with self.db.transaction() as c:c.execute("UPDATE media_cleanup SET status='complete',error='' WHERE session_id=?",(session,))
+                    continue
+                with self.db.transaction(read_only=True) as c:
+                    env=c.execute('SELECT environment_json FROM context_contracts WHERE session_id=?',(session,)).fetchone()
+                    if not env:raise Conflict('media_successor_required')
+                    env=json.loads(env[0])
+                    successor=c.execute('SELECT session_id FROM scopes WHERE bot_id=? AND scope_type=? AND scope_id=?',(env['bot_id'],env['scope_type'],env['scope_id'])).fetchone()
+                    if not successor:raise Conflict('media_successor_required')
+                dsh=self._ensure_dsh()
+                if successor[0] not in self.opened:
+                    exists=any(successor[0] in str(p) for p in (self.root/'dsh'/'sessions').rglob('*'))
+                    dsh.request('open',session=successor[0],resume=exists);self.opened.add(successor[0])
+                if session not in self.opened:
+                    dsh.request('open',session=session,resume=True);self.opened.add(session)
+                dsh.request('release_media',session=session)
+                self.opened.discard(session)
+                with self.db.transaction() as c:c.execute("UPDATE media_cleanup SET status='complete',error='' WHERE session_id=?",(session,))
+            except Exception:
+                with self.db.transaction() as c:c.execute("UPDATE media_cleanup SET error='media_cleanup_retry_required' WHERE session_id=?",(session,))
 
     def _schedule(self):
         while not self.stopped.wait(0.2):
@@ -276,6 +310,10 @@ class Application:
                     rotations = c.execute(
                         "SELECT job_id,scope FROM rotations WHERE status IN ('ready','preparing')"
                     ).fetchall()
+                if not self.active and not self.job_active:
+                    with self.db.transaction(read_only=True) as c:
+                        cleanup=c.execute("SELECT 1 FROM media_cleanup WHERE status='pending' AND error='' LIMIT 1").fetchone()
+                    if cleanup:self.active['media-cleanup']=self.pool.submit(self.collect_media)
                 for task in rotations:
                     if (
                         task["scope"] not in self.active
@@ -448,6 +486,12 @@ class Application:
                 data=json.loads(item["payload"]),
             )
             if result.get("status") == "budget_paused":
+                if result.get('single_input'):
+                    self.control.finish(item['seq'],'failed','single_input_too_large')
+                    with self.db.transaction() as c:
+                        c.execute("UPDATE obligations SET status='unsatisfied' WHERE scope=? AND message_id=? AND status='pending'",(key,item['message_id']))
+                        c.execute("UPDATE scope_pressure SET status='normal',reason='single_input_too_large' WHERE scope=?",(key,))
+                    return
                 self._pause_budget(
                     item, session, result["admitted"] or bool(continuation)
                 )
@@ -636,6 +680,7 @@ class Application:
 
         if row and method == "epoch_persona":
             return self.personas.freeze(session, row["bot_id"])
+        if row and method == "apply_persona_evolution":raise PermissionError("evolution_child_only")
         if row and method in WRITE_TOOLS:
             raise WriteDenied(method, "main", None, "main_session_cannot_write")
         if not row:
@@ -661,7 +706,17 @@ class Application:
             return self.recall.check(session)
         if method == "send_group_message":
             return self.send(session, args, operation)
+        if method == 'read_image':
+            if set(args)!={'image_id'} or not isinstance(args['image_id'],str) or not args['image_id'].startswith('img_'):raise ValueError('invalid_image_id')
+            return {'authorized':True}
+        if method == 'draw_cards':
+            from .cards import draw
+            return draw(self.db,session,args,operation,catalog=self.decks)
         if method == "read_memory":
+            from .recall import validate_read, search
+            validate_read(args)
+            if 'query' in args:
+                with self.db.transaction() as c:return search(c,scope,args)
             if args.get("id"):
                 from .jobs import read_detail
 

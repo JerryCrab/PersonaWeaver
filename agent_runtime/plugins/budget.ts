@@ -1,5 +1,5 @@
 /** 每个真实模型步骤前计量；只在已结算步骤之间拒绝，绝不截断或重放工具。 */
-import {reserved,tokenLimit,estimatedBytes} from './limits.ts'
+import {reserved,tokenLimit,estimatedBytes,imageData} from './limits.ts'
 import {assembleContextFor} from '@deepseek-ai/dsh-agent'
 import {createUserMessage} from '@deepseek-ai/dsh-llm'
 export function budgetGuard(ctx:any,agent:any,config:any){
@@ -18,10 +18,12 @@ export function budgetGuard(ctx:any,agent:any,config:any){
   for(const message of [...agent.session.deriveMessages(),...decision.messages])for(const b of message.content)if(b.type==='image'){
    const image=await ctx.attachments.readImage(b.attachment);count++;bytes+=image.data.byteLength
   }
+  let imageError=''
+  try{await imageData(ctx,[...agent.session.deriveMessages(),...decision.messages],config)}catch(e:any){imageError=e.message}
   const requestBytes=await estimatedBytes(ctx,[...agent.session.deriveMessages(),...decision.messages],header.tools)
   const limits=config.rotation
-  const reason=requestBytes>(config.media?.request_body_bytes??41943040)?'model_request_body_estimate_exceeded':count>limits.media_count||bytes>limits.media_bytes?'context_image_budget_exceeded':'hard_watermark'
-  if(tokens+reserved(config)>tokenLimit(config)||count>limits.media_count||bytes>limits.media_bytes||requestBytes>(config.media?.request_body_bytes??41943040)){
+  const reason=imageError|| (requestBytes>(config.media?.request_body_bytes??41943040)?'model_request_body_estimate_exceeded':count>limits.media_count||bytes>limits.media_bytes?'context_image_budget_exceeded':'hard_watermark')
+  if(imageError||tokens+reserved(config)>tokenLimit(config)||count>limits.media_count||bytes>limits.media_bytes||requestBytes>(config.media?.request_body_bytes??41943040)){
    agent.session.append('user/message',createUserMessage({source:{kind:'pw-budget-stop',tokens,count,bytes,requestBytes,reason} as any,content:[]}),{surfaceOp:'append'})
    await ctx.sessions.flush(agent.session)
    return {kind:'reject'}

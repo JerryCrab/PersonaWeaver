@@ -133,7 +133,7 @@
   },
   {
     "name": "read_memory",
-    "description": "Read a bounded page or one memory in the bound scope.",
+    "description": "主会话及提取子会话可读。浏览：kind与可选offset；精读：kind/id，写入所需revision只由精读提供；搜索：query与可选kind(event/knowledge)、limit(默认8，1–50)、offset，不填kind同时搜索事件和知识。query与id互斥，profile不可搜索。复用词法召回，搜索不授予写凭证，不改变已加载记忆；结果kind/id、片段和截断标记可供精读。实时分页has_more/next_offset不保证跨页快照。无命中返回空列表；参数错误按模式修正。",
     "parameters": {
       "type": "object",
       "properties": {
@@ -143,46 +143,49 @@
             "event",
             "profile",
             "knowledge"
-          ]
+          ],
+          "description": "浏览/精读必填；搜索仅event或knowledge，可省略以搜索两者。"
         },
         "id": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "精确目标ID，知识使用entry_id；不能与query并用。"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "非空描述句；词法匹配，不是向量搜索。"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "仅搜索，默认8；受总返回字符预算约束。"
         },
         "offset": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "概要或搜索分页偏移，默认0。"
         }
       },
-      "required": [
-        "kind"
-      ],
       "additionalProperties": false
     }
   },
   {
     "name": "apply_event_memory",
-    "description": "Only callable in the event memory extraction stage by an extraction child. Main sessions and all other stages MUST NOT call this tool. Complete schema for event memory apply/delete/merge; read first, revision CAS, preserve history. Authorization failures have no write/outbox/commit effect.",
+    "description": "Only callable in the event memory extraction stage. Main sessions and all other stages MUST NOT call. 仅提取子会话 event 阶段可用。直接 create 新事件，无需预读、ID 或 revision；服务端返回新 ID 和提交 revision。value 的时间是实际事件时间，参与者必须来自任务快照。禁止修改、合并、撤销已有事件和状态字段。宿主 operation 重试幂等；参数错误请修正，不能把失败报告为 no_change。 新增失败返回failure_id。跨调用修正同一失败候选时，用corrects_failures显式列出该任务/阶段/工具尚未解决的failure_id；只有提交成功才解决所列失败。无关候选成功、原回执重试均不能清除失败。纠错失败仍保留旧失败并返回新failure_id，下次正确提交须列出所有相关失败。",
     "parameters": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "action": {
           "type": "string",
           "enum": [
-            "apply",
-            "delete",
-            "merge"
+            "create"
           ],
-          "default": "apply",
-          "description": "apply: value required, complete replacement. delete: omit value and sources, revoke existing target. merge (event only): value and sources required; atomic source retirement and target write."
+          "description": "允许动作见枚举；事件仅create，知识create/revoke，人物apply/delete。"
         },
         "value": {
           "type": "object",
@@ -232,23 +235,6 @@
               "maxItems": 200,
               "default": [],
               "description": "Structured JSON objects; no evidence/source-reference fields at any nesting level."
-            },
-            "extraction_status": {
-              "type": "string",
-              "enum": [
-                "complete",
-                "partial",
-                "failed"
-              ],
-              "default": "complete"
-            },
-            "memory_status": {
-              "type": "string",
-              "enum": [
-                "active",
-                "deleted"
-              ],
-              "default": "active"
             }
           },
           "required": [
@@ -257,55 +243,43 @@
             "period_end"
           ],
           "additionalProperties": false,
-          "description": "Required for apply/merge; omit for delete. Complete writable content with defaults shown below. Never omit existing profile/knowledge entry IDs; retain revoked history."
+          "description": "create或apply必填的内容；revoke/delete省略。人物apply必须保留历史条目。"
         },
-        "sources": {
+        "corrects_failures": {
           "type": "array",
           "minItems": 1,
           "maxItems": 20,
           "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              "expected_revision": {
-                "type": "integer",
-                "minimum": 1
-              }
-            },
-            "required": [
-              "id",
-              "expected_revision"
-            ],
-            "additionalProperties": false
+            "type": "string",
+            "minLength": 68,
+            "maxLength": 68
           },
-          "description": "Required only for merge: distinct event targets excluding destination; read all revisions first. Not provenance."
+          "description": "仅create纠错时填写：当前任务/阶段/工具错误返回的failure_id列表。明确修正这些失败候选；成功仅解决所列失败。不同tool call可关联。新候选省略；回执重试不解决其他失败。"
         }
       },
       "required": [
-        "id",
-        "expected_revision"
+        "action",
+        "value"
       ],
       "additionalProperties": false
     }
   },
   {
     "name": "apply_profile_memory",
-    "description": "Only callable in the profile memory extraction stage by an extraction child. Main sessions and all other stages MUST NOT call this tool. Complete schema for profile memory apply/delete; read first, revision CAS, preserve history. Authorization failures have no write/outbox/commit effect.",
+    "description": "Only callable in the profile memory extraction stage. Main sessions and all other stages MUST NOT call. 仅提取子会话 profile 阶段可用。先 read_memory(kind=profile,id=人物ID)，包括新增人物 revision=0，再以返回 revision 完整 apply。保留所有旧 entry_id 和无关事实；历史撤销条目不能省略。有效 current 上限100，preferred_address最多1，entries总上限1000。delete沿用已有撤销语义。冲突后重读并合并，不盲盖。返回真实提交revision；失败须修正或报告失败。",
     "parameters": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "description": "人物稳定ID；仅人物更新使用，须先精确读取。"
         },
         "expected_revision": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "先精读返回的聚合revision；新增人物为0，知识撤销使用所属集合revision。冲突须重读。"
         },
         "action": {
           "type": "string",
@@ -314,7 +288,7 @@
             "delete"
           ],
           "default": "apply",
-          "description": "apply: value required, complete replacement. delete: omit value and sources, revoke existing target. merge (event only): value and sources required; atomic source retirement and target write."
+          "description": "允许动作见枚举；事件仅create，知识create/revoke，人物apply/delete。"
         },
         "value": {
           "type": "object",
@@ -392,7 +366,7 @@
             "entries"
           ],
           "additionalProperties": false,
-          "description": "Required for apply/merge; omit for delete. Complete writable content with defaults shown below. Never omit existing profile/knowledge entry IDs; retain revoked history."
+          "description": "create或apply必填的内容；revoke/delete省略。人物apply必须保留历史条目。"
         }
       },
       "required": [
@@ -404,116 +378,95 @@
   },
   {
     "name": "apply_knowledge_memory",
-    "description": "Only callable in the knowledge memory extraction stage by an extraction child. Main sessions and all other stages MUST NOT call this tool. Complete schema for knowledge memory apply/delete; read first, revision CAS, preserve history. Authorization failures have no write/outbox/commit effect.",
+    "description": "Only callable in the knowledge memory extraction stage. Main sessions and all other stages MUST NOT call. 仅提取子会话 knowledge 阶段可用。create 的 value 是单条 text/category/basis/keywords，无需预读；返回服务端 entry ID。revoke 仅传 entry_id 和 expected_revision，必须先精确 read_memory(kind=knowledge,id=entry_id)取得聚合 revision。禁止修改已有文字、全量替换、superseded和全域删除。修正需要分别撤销旧条并新增；两次操作不是原子事务。revision_conflict后重读，不自动提升版本；失败不能报告no_change。 新增失败返回failure_id。跨调用修正同一失败候选时，用corrects_failures显式列出该任务/阶段/工具尚未解决的failure_id；只有提交成功才解决所列失败。无关候选成功、原回执重试均不能清除失败。纠错失败仍保留旧失败并返回新failure_id，下次正确提交须列出所有相关失败。",
     "parameters": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200,
-          "enum": [
-            "scope"
-          ]
-        },
-        "expected_revision": {
-          "type": "integer",
-          "minimum": 0
-        },
         "action": {
           "type": "string",
           "enum": [
-            "apply",
-            "delete"
+            "create",
+            "revoke"
           ],
-          "default": "apply",
-          "description": "apply: value required, complete replacement. delete: omit value and sources, revoke existing target. merge (event only): value and sources required; atomic source retirement and target write."
+          "description": "允许动作见枚举；事件仅create，知识create/revoke，人物apply/delete。"
         },
         "value": {
           "type": "object",
           "properties": {
-            "entries": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "group_agreement",
+                "term_definition",
+                "capability",
+                "procedure_experience",
+                "external_claim"
+              ]
+            },
+            "basis": {
+              "type": "string",
+              "enum": [
+                "agreement",
+                "definition",
+                "reported"
+              ]
+            },
+            "keywords": {
               "type": "array",
               "items": {
-                "type": "object",
-                "properties": {
-                  "entry_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "description": "Optional only for a new entry; default generated UUID. Supply stable ID for retries and preserve all existing IDs."
-                  },
-                  "text": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 160
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "active",
-                      "disputed",
-                      "superseded",
-                      "revoked"
-                    ],
-                    "default": "active"
-                  },
-                  "category": {
-                    "type": "string",
-                    "enum": [
-                      "group_agreement",
-                      "term_definition",
-                      "capability",
-                      "procedure_experience",
-                      "external_claim"
-                    ]
-                  },
-                  "basis": {
-                    "type": "string",
-                    "enum": [
-                      "agreement",
-                      "definition",
-                      "reported"
-                    ]
-                  },
-                  "keywords": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 80
-                    },
-                    "maxItems": 20,
-                    "default": []
-                  }
-                },
-                "required": [
-                  "category",
-                  "text",
-                  "basis"
-                ],
-                "additionalProperties": false
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
               },
-              "maxItems": 1000
+              "maxItems": 20,
+              "default": []
             }
           },
           "required": [
-            "entries"
+            "category",
+            "text",
+            "basis"
           ],
           "additionalProperties": false,
-          "description": "Required for apply/merge; omit for delete. Complete writable content with defaults shown below. Never omit existing profile/knowledge entry IDs; retain revoked history."
+          "description": "create或apply必填的内容；revoke/delete省略。人物apply必须保留历史条目。"
+        },
+        "entry_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "仅知识revoke，来自精确读取的目标条目ID。"
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "先精读返回的聚合revision；新增人物为0，知识撤销使用所属集合revision。冲突须重读。"
+        },
+        "corrects_failures": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 68,
+            "maxLength": 68
+          },
+          "description": "仅create纠错时填写：当前任务/阶段/工具错误返回的failure_id列表。明确修正这些失败候选；成功仅解决所列失败。不同tool call可关联。新候选省略；回执重试不解决其他失败。"
         }
       },
       "required": [
-        "id",
-        "expected_revision"
+        "action"
       ],
       "additionalProperties": false
     }
   },
   {
     "name": "complete_memory_stage",
-    "description": "Close the current extraction stage after confirmed commits, or explicitly report no_change. Does not send to the group.",
+    "description": "仅提取子会话当前event/profile/knowledge阶段可用。实际有提交用committed，无提交且无未解决写错误用no_change；未解决错误须修正重试，不能伪报正常成功。返回真实提交数及阶段完成状态；stage_outcome_mismatch或unresolved_write_failure时核对结果。 未解决新增失败返回failure_ids，须用create的corrects_failures逐个明确修正；不允许用不相关成功或旧回执清除。",
     "parameters": {
       "type": "object",
       "properties": {
@@ -527,6 +480,106 @@
       },
       "required": [
         "outcome"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "read_image",
+    "description": "仅当前主会话可用。按本epoch输入的image_id回读一张缓存原图，返回真正图片块，本轮结束后再次退为同ID占位符。无外发效果，不接受URL/路径；未知、跨域、过期ID或预算不足会失败，过期不重新下载。看不清请明确说明。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "image_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "宿主分配的当前epoch图片ID。"
+        }
+      },
+      "required": [
+        "image_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "draw_cards",
+    "description": "仅主会话可用。从启动时加载的静态牌堆抽牌，deck_name接受已配置的牌堆ID、名称或别名。count须为1至该牌堆卡牌数的整数，单次无放回。工具不外发，需发送另用send_group_message。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "deck_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "配置中的牌堆ID、名称或别名，例如tarot、塔罗牌或自定义daily。"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "抽取数量，不超过所选牌堆卡牌总数，单次不重复。"
+        }
+      },
+      "required": [
+        "deck_name",
+        "count"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "apply_persona_evolution",
+    "description": "仅压缩摘要成功后的 evolution 提取分支可用。一次批量提交后宿主结束阶段，没有继续模型请求。expected_revision 必须为输入人格版本；当前共享版本变化则整批 conflict，不重试。仅性格/说话风格/兴趣话题各最多2次，总共6次。modify/delete 必须引用本类别已有稳定ID且不能重复；add无ID。空列表no_change。拒绝非法批次且结束，原子写入并持久幂等。不得描述具体群成员。返回 applied/no_change/conflict/rejected、revision、计数及新增ID；其他阶段禁止。",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "operations": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "add",
+                  "modify",
+                  "delete"
+                ]
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "性格",
+                  "说话风格",
+                  "兴趣话题"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "action",
+              "category"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "expected_revision",
+        "operations"
       ],
       "additionalProperties": false
     }

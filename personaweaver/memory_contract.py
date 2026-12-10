@@ -27,7 +27,7 @@ def check(schema,value,path='value'):
     if typ=='string':
         if not schema.get('minLength',0)<=len(value)<=schema.get('maxLength',len(value)):raise ValueError('schema_length:'+path)
         if schema.get('minLength',0)>0 and not value.strip():raise ValueError('schema_empty:'+path)
-    if typ=='integer' and value<schema.get('minimum',value):raise ValueError('schema_minimum:'+path)
+    if typ=='integer' and not schema.get('minimum',value)<=value<=schema.get('maximum',value):raise ValueError('schema_range:'+path)
 
 
 def value_schema(kind,action='apply'):
@@ -74,20 +74,36 @@ WRITE_TOOLS={f'apply_{kind}_memory':kind for kind in ('event','profile','knowled
 
 
 def write_schema(kind):
-    """Each tool owns one concrete content shape; no conditional/union schema routing."""
+    """Model-facing v2 contract; repository maintenance shapes remain private."""
     value=copy.deepcopy(CONTRACT['values'][kind]);value['properties'].pop('action',None)
-    fields={k:copy.deepcopy(CONTRACT['envelope']['properties'][k]) for k in ('id','expected_revision')}
-    fields['action']={'type':'string','enum':['apply','delete','merge'] if kind=='event' else ['apply','delete'],'default':'apply',
-        'description':'apply: value required, complete replacement. delete: omit value and sources, revoke existing target. merge (event only): value and sources required; atomic source retirement and target write.'}
-    fields['value']=dict(value,description='Required for apply/merge; omit for delete. Complete writable content with defaults shown below. Never omit existing profile/knowledge entry IDs; retain revoked history.')
+    ident=copy.deepcopy(CONTRACT['envelope']['properties']['id'])
+    revision=copy.deepcopy(CONTRACT['envelope']['properties']['expected_revision'])
     if kind=='event':
-        sources=value_schema(kind,'merge')['properties']['sources'];sources['items']['properties'].pop('kind');sources['items']['required'].remove('kind')
-        fields['sources']=dict(sources,description='Required only for merge: distinct event targets excluding destination; read all revisions first. Not provenance.')
-    if kind=='knowledge':fields['id']['enum']=['scope']
-    return {'type':'object','properties':fields,'required':['id','expected_revision'],'additionalProperties':False}
+        for field in ('memory_status','extraction_status'):
+            value['properties'].pop(field,None)
+            if field in value.get('required',[]):value['required'].remove(field)
+        fields={'action':{'type':'string','enum':['create']},'value':value}
+        required=['action','value']
+    elif kind=='knowledge':
+        entry=copy.deepcopy(value['properties']['entries']['items'])
+        for field in ('entry_id','status'):
+            entry['properties'].pop(field,None)
+            if field in entry.get('required',[]):entry['required'].remove(field)
+        fields={'action':{'type':'string','enum':['create','revoke']},'value':entry,
+                'entry_id':ident,'expected_revision':revision}
+        required=['action']
+    else:
+        fields={'id':ident,'expected_revision':revision,'action':{'type':'string','enum':['apply','delete'],'default':'apply'},'value':value}
+        required=['id','expected_revision']
+    if kind in ('event','knowledge'):
+        fields['corrects_failures']={'type':'array','minItems':1,'maxItems':20,'items':{'type':'string','minLength':68,'maxLength':68}}
+    descriptions={'corrects_failures':'仅create纠错时填写：当前任务/阶段/工具错误返回的failure_id列表。明确修正这些失败候选；成功仅解决所列失败。不同tool call可关联。新候选省略；回执重试不解决其他失败。', 'action':'允许动作见枚举；事件仅create，知识create/revoke，人物apply/delete。','value':'create或apply必填的内容；revoke/delete省略。人物apply必须保留历史条目。','id':'人物稳定ID；仅人物更新使用，须先精确读取。','entry_id':'仅知识revoke，来自精确读取的目标条目ID。','expected_revision':'先精读返回的聚合revision；新增人物为0，知识撤销使用所属集合revision。冲突须重读。'}
+    for field,schema in fields.items():schema['description']=descriptions[field]
+    return {'type':'object','properties':fields,'required':required,'additionalProperties':False}
 
 
 def external_operation(example):
+    if 'parameters' in example:return copy.deepcopy(example['parameters'])
     value=copy.deepcopy(example['value']);action=value.pop('action','apply');sources=value.pop('sources',None)
     args={k:example[k] for k in ('id','expected_revision')}
     args['action']=action
@@ -97,18 +113,27 @@ def external_operation(example):
 
 
 def normalize_write(tool,args):
-    kind=WRITE_TOOLS[tool];check(write_schema(kind),args,'operation')
+    kind=WRITE_TOOLS[tool]
+    if isinstance(args,dict) and args.get('action','apply') not in write_schema(kind)['properties']['action']['enum']:
+        raise ValueError('unsupported_action')
+    check(write_schema(kind),args,'operation')
     action=args.get('action','apply')
+    if kind=='event':
+        validate_value(kind,args['value'])
+        return dict(kind=kind,action=action,value=args['value'],**({'corrects_failures':args['corrects_failures']} if 'corrects_failures' in args else {}))
+    if kind=='knowledge':
+        if action=='create':
+            if set(args)-{'corrects_failures'}!={'action','value'}:raise ValueError('create_requires_value_only')
+            validate_value(kind,{'entries':[args['value']]})
+        elif set(args)!={'action','entry_id','expected_revision'}:
+            raise ValueError('revoke_requires_entry_and_revision')
+        return dict(args,kind=kind)
     if action=='delete':
-        if 'value' in args or 'sources' in args:raise ValueError('delete_omits_value_and_sources')
+        if 'value' in args:raise ValueError('delete_omits_value')
         value={'action':'delete'}
     else:
-        if 'value' not in args:raise ValueError('value_required_for_'+action)
+        if 'value' not in args:raise ValueError('value_required_for_apply')
         value=dict(args['value'],action=action)
-        if action=='merge':
-            if 'sources' not in args:raise ValueError('merge_sources_required')
-            value['sources']=[dict(x,kind='event') for x in args['sources']]
-        elif 'sources' in args:raise ValueError('sources_only_for_merge')
     normalized=dict(kind=kind,id=args['id'],expected_revision=args['expected_revision'],value=value)
     validate_operation(normalized)
     return normalized

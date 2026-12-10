@@ -27,7 +27,7 @@ export async function history(ctx:any, req:any, live?:any) {
    try {
     const image=await ctx.attachments.readImage(ref)
     return {status:'ready',mime:image.ref.mediaType,data:Buffer.from(image.data).toString('base64')}
-   }catch{return {status:'unavailable',reason:'attachment_not_retained'}}
+   }catch{return {status:'unavailable',reason:'attachment_not_retained',placeholder:'[image:expired]'}}
   }
   const prefix=all.slice(0,boundary)
   let context:any

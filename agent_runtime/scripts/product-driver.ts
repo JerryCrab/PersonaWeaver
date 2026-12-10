@@ -15,7 +15,7 @@ import { readFile } from "node:fs/promises";
 import { SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import { buildForkSeed } from "@deepseek-ai/dsh-session/fork";
 import { createUserMessage, createMessage } from "@deepseek-ai/dsh-llm";
-import { saveOriginal } from "../plugins/original-image.ts";
+import { MediaLifecycle } from "../plugins/media-lifecycle.ts";
 import {
   stageBudget,
   settled,
@@ -53,7 +53,13 @@ const domain: DomainCall = async (session, method, args, operation, signal) => {
       await syncObservation(session);
     }
   }
-  return transportDomain(session, method, args, operation, signal);
+  const result = await transportDomain(session, method, args, operation, signal);
+  if(method==='read_image'){
+    const entry=handles.get(session);
+    if(!entry||entry.binding.role!=='main')throw Error('main_session_only');
+    return media.read(entry.handle.agent,args.image_id);
+  }
+  return result;
 };
 // 生命周期和取消/结算所有权保持在driver；观察模块仅借用句柄。
 const handles: SessionHandles = new Map();
@@ -62,6 +68,8 @@ const ctx = await profile(
   { ...config, persona: "" },
   domain,
 );
+const media = new MediaLifecycle(ctx,config,process.env.PW_SESSION_ROOT!);
+await media.initialize();
 const hash = (value: any) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const syncObservation = installObservation(
@@ -85,6 +93,7 @@ function reply(id: any, result: any, error?: string) {
   );
 }
 async function execute(req: any) {
+  failures.delete(req.session);
   // 观察走原生只读句柄，不open/resume agent，也不排入模型执行链。
   if (req.method === "session_history")
     return history(ctx, req, handles.get(req.session)?.handle.agent.session);
@@ -150,6 +159,12 @@ async function execute(req: any) {
   if (!entry) throw Error("session not open");
   const agent = entry.handle.agent;
   if (req.method !== "release_job") assertToolContract(agent);
+  if(req.method==='media_status')return media.status(req.session);
+  if(req.method==='media_recover'){await media.finish(agent,req.seq);return media.status(req.session)}
+  if(req.method==='release_media'){
+    await entry.handle.dispose();handles.delete(req.session);
+    return media.release(req.session,[...handles.values()].map(e=>e.handle.agent));
+  }
   if (req.method === "rotation_tail") {
     return agent.runMaintenance(async () => {
       const tail = tailEvents(agent, req.cursor);
@@ -283,6 +298,7 @@ async function execute(req: any) {
         await handle.dispose();
         throw error;
       }
+      await media.retireInherited(handle.agent,req.session);
       handles.set(req.child, { handle, binding, persona: entry.persona });
       await ctx.sessions.flush(handle.agent.session);
     }
@@ -315,6 +331,32 @@ async function execute(req: any) {
       req.max_chars,
       config.execution?.summary_deadline_seconds ?? 1800,
     );
+  }
+  if (req.method === "evolve") {
+    if (entry.binding.role !== "extract") throw Error("not an extraction child");
+    entry.binding.phase = "evolution";
+    failures.delete(String(agent.session.id));
+    const before = agent.session.snapshotEvents().length;
+    let entered = false;
+    // Native pre-step rejection settles tool results but never starts a second
+    // model request, including malformed tools / text-only / concurrent calls.
+    const stop = agent.ctx.on('agent/pre-step', async (_:any,next:any) => {
+      if (entered) return {kind:'reject'};
+      entered = true; return next();
+    });
+    agent.followup(envelope('persona_evolution_task',req.data));
+    try {
+      await settled(agent,config.execution?.extract_deadline_seconds ?? 1800,'evolution deadline');
+      await ctx.sessions.flush(agent.session);
+      const events:any[] = agent.session.snapshotEvents().slice(before);
+      const budget = events.some(e=>e.type==='user/message'&&e.data.source?.kind==='pw-budget-stop');
+      const tools = events.filter(e=>e.type==='tool/result');
+      const reason=events.findLast(e=>e.type==='turn/end')?.data.reason.kind;
+      const failure=failures.get(String(agent.session.id));
+      const infrastructureFailure=tools.some(e=>e.data.message?.isError&&/domain_failure|TimeoutError|AbortError/.test(JSON.stringify(e.data.message)));
+      const proposal=events.find(e=>e.type==='tool/call'&&e.data.name==='apply_persona_evolution')?.data.arguments;
+      return {proposal,status:budget||failure?.includes('bytes_exceeded')?'skipped_budget':failure||infrastructureFailure||['error','cancelled'].includes(reason)?'failed':tools.length?'rejected':'no_submission'};
+    } finally {stop();entry.binding.phase='none';}
   }
   if (req.method === "extract_stage") {
     if (entry.binding.role !== "extract")
@@ -403,16 +445,12 @@ async function execute(req: any) {
         }),
       );
     } else {
-      const content: any[] = [];
-      for (const part of chatPayload(req.data ?? {}, req.policy)) {
-        if (part.type === "image") {
-          const ref = await saveOriginal(
-            ctx,
-            { data: Buffer.from(part.inline, "base64"), mediaType: part.mime },
-            config,
-          );
-          content.push({ type: "image", attachment: ref });
-        } else content.push(part);
+      let content:any[];
+      try{content=await media.prepare(agent,req.seq,chatPayload(req.data??{},req.policy))}
+      catch(error:any){
+        if(['context_image_budget_exceeded','original_image_byte_budget_exceeded','image_dimension_budget_exceeded','model_request_body_estimate_exceeded','hard_watermark','single_input_image_dimension_budget_exceeded'].includes(error.message))
+          return {status:'budget_paused',reason:error.message,admitted:false,single_input:error.message==='single_input_image_dimension_budget_exceeded'};
+        throw error;
       }
       agent.followup(
         createUserMessage({ source: chatSource(req.seq), content }),
@@ -442,8 +480,11 @@ async function execute(req: any) {
         admitted: events.some((e: any) => e.type === "step/start"),
         cursor: end.seq,
       };
-    if (end?.data.reason.kind !== "completed")
+    if (end?.data.reason.kind !== "completed"){
+      await media.failed(req.session,req.seq,'model_turn_incomplete');
       throw Error("turn did not complete");
+    }
+    await media.finish(agent,req.seq);
     await domain(
       req.session,
       "job_boundary",
@@ -495,6 +536,7 @@ async function execute(req: any) {
     const input = agent.session
       .snapshotEvents()
       .findLast((e: any) => chatSequence(e) !== undefined);
+    if(input)await media.finish(agent,chatSequence(input)!);
     if (input)
       await domain(
         req.session,
@@ -580,6 +622,9 @@ async function execute(req: any) {
             bytes: image.data.byteLength,
           });
         }
+    const requestBytes=await estimatedBytes(ctx,messages,header.tools);
+    const soft=(measurement.totalTokens+reserved(config)>limits(config).target*config.rotation.soft_percent/100||count>config.rotation.media_count*.6||bytes>config.rotation.media_bytes*.6||requestBytes>config.media.request_body_bytes*.75);
+    await media.pressureChecked(req.session,soft);
     const events = agent.session.snapshotEvents();
     const usage = events
       .filter((e: any) => e.type === "assistant/message")
@@ -664,11 +709,14 @@ async function execute(req: any) {
           result.name = [
             "send_group_message",
             "read_memory",
+            "read_image",
+            "draw_cards",
             "request_memory_update",
             "apply_event_memory",
             "apply_profile_memory",
             "apply_knowledge_memory",
             "complete_memory_stage",
+            "apply_persona_evolution",
           ].includes(d.name)
             ? d.name
             : "unknown";
@@ -773,8 +821,7 @@ try {
             reply(
               req.id,
               null,
-              failures.get(req.session) ??
-                ([
+              ([
                   "tool_contract_changed_manual_epoch_required",
                   "candidate_budget_exceeded",
                   "candidate_install_incomplete",
@@ -783,9 +830,11 @@ try {
                   "invalid_snapshot_boundary",
                   "tail_not_at_complete_boundary",
                   "tail_tool_pair_mismatch",
+                  "image_description_incomplete","media_recovery_required","image_cache_capacity_exceeded",
+                  "image_dimension_budget_exceeded","model_request_body_estimate_exceeded","hard_watermark",
                 ].includes(error?.message)
                   ? error.message
-                  : "runtime_request_failed"),
+                  : failures.get(req.session) ?? "runtime_request_failed"),
             ),
         );
       if (req.method !== "session_history") chains.set(req.session, task);

@@ -75,6 +75,15 @@ def dispatch(service, auth, method, path, actor, body, headers):
     if route == '/api/diagnostics' and method == 'GET':
         from ...personaweaver.diagnostics import view
         return 200, view(service.app, query)
+    if route == '/api/persona/history' and method == 'GET':
+        return 200,service.app.personas.versions(query['bot_id'])
+    if route == '/api/persona/rollback' and method == 'POST':
+        from ...personaweaver.overview import writable
+        with service.app.state_lock:
+            writable(service.app,body['bot_id'])
+            result=service.app.personas.rollback(body['bot_id'],body['target_revision'],body['revision'],body.get('preview') is True)
+        service.audit(actor,'persona_rollback_preview' if body.get('preview') else 'persona_rollback')
+        return 200,result
     if route == '/api/persona':
         if method == 'GET':
             return 200, dict(service.app.personas.get(query['bot_id']),imports=service.app.personas.legacy())
@@ -82,7 +91,7 @@ def dispatch(service, auth, method, path, actor, body, headers):
             from ...personaweaver.overview import writable
             with service.app.state_lock:
                 writable(service.app,body['bot_id'])
-                result=service.app.personas.save(body['bot_id'],body['value'],body['revision'])
+                result=service.app.personas.save(body['bot_id'],body['value'],body['revision'],body.get('ids'))
             service.audit(actor,'persona_save')
             return 200,result
         if method == 'POST':
