@@ -96,7 +96,7 @@ def write_schema(kind):
         fields={'id':ident,'expected_revision':revision,'action':{'type':'string','enum':['apply','delete'],'default':'apply'},'value':value}
         required=['id','expected_revision']
     if kind in ('event','knowledge'):
-        fields['corrects_failures']={'type':'array','minItems':1,'maxItems':20,'items':{'type':'string','minLength':68,'maxLength':68}}
+        fields['corrects_failures']={'type':'array','minItems':1,'maxItems':20,'items':{'type':'string','minLength':68,'maxLength':68,'description':'同一任务、阶段及工具返回的未解决 failure_id，须完整原样填写。'}}
     descriptions={'corrects_failures':'仅create纠错时填写：当前任务/阶段/工具错误返回的failure_id列表。明确修正这些失败候选；成功仅解决所列失败。不同tool call可关联。新候选省略；回执重试不解决其他失败。', 'action':'允许动作见枚举；事件仅create，知识create/revoke，人物apply/delete。','value':'create或apply必填的内容；revoke/delete省略。人物apply必须保留历史条目。','id':'人物稳定ID；仅人物更新使用，须先精确读取。','entry_id':'仅知识revoke，来自精确读取的目标条目ID。','expected_revision':'先精读返回的聚合revision；新增人物为0，知识撤销使用所属集合revision。冲突须重读。'}
     for field,schema in fields.items():schema['description']=descriptions[field]
     return {'type':'object','properties':fields,'required':required,'additionalProperties':False}

@@ -1,6 +1,7 @@
 """v4.0.1领域白名单；内部装载描述与模型正文严格分开。"""
 import json
 from .storage import fingerprint
+from .time_display import local_time
 VERSION=2
 
 def decoded(value, fallback):
@@ -17,7 +18,7 @@ def memory(kind, ident, value, *, writing=False):
     if kind=='event':
         result.update(pick(value,('summary',)))
         period=pick(value,('period_start','period_end'))
-        if period:result['period']={k.removeprefix('period_'):v for k,v in period.items()}
+        if period:result['period']={k.removeprefix('period_'):local_time(v) for k,v in period.items()}
         participants=decoded(value.get('participants_json',value.get('participants')),[])
         result['participants']=[pick(p,('id','name','person_id')) if isinstance(p,dict) else p for p in participants]
         result['entries']=decoded(value.get('entries_json',value.get('entries')),[])
@@ -34,7 +35,7 @@ def memory(kind, ident, value, *, writing=False):
         result['revision']=value.get('revision',0)
         # 写schema形状，revision/entry_id用于CAS；scope与内部删除代次仍由服务端绑定。
         if kind=='event':
-            result.update({k:value[k] for k in ('period_start','period_end') if k in value})
+            result.update({k:local_time(value[k]) for k in ('period_start','period_end') if k in value})
             result['keywords']=decoded(value.get('keywords_json',value.get('keywords')),[])
         if kind=='knowledge':
             for entry,original in zip(result['entries'],entries):entry['keywords']=decoded(original.get('keywords_json',original.get('keywords')),[])

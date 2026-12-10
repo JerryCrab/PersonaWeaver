@@ -74,3 +74,7 @@ Adapter 按位置逐条发送。结果含 batch_id、status、all_confirmed 与 
 ## v4.0.3 人格演化
 
 新增 apply_persona_evolution：只在压缩后的 evolution 阶段，一次原子批量、每类至多2项、总计6项；完整合同及终态见 [人格演化](persona_evolution.md#工具合同)。
+
+## 主机时间与中文说明
+
+默认 Prompt、工具及嵌套参数说明以中文叙述，机器标识保持原值。新模型消息及管理台可读时间按服务端主机时区显示，不按浏览器时区；存储与审计原文不重写。已有自定义模板不自动覆盖，旧工具合同须暂停空闲后显式重置上下文。详细边界与采用步骤见[时间与中文提示](time_and_prompt_language.md)。

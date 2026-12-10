@@ -6,6 +6,7 @@
 |---|---|
 | 安装依赖、启动、接入平台、备份与升级 | [运行与维护](operations.md) |
 | 配置来源、凭据、作用域、人格和生效时机 | [配置说明](configuration.md) |
+| 主机时区、中文提示覆盖和已有安装采用步骤 | [时间与中文提示](time_and_prompt_language.md) |
 | 全部配置字段、默认值、范围和 Prompt 键 | [参数与模板](parameters_prompts.md) |
 | token、图片、请求体和执行期限 | [容量与超时](capacity_timeouts.md) |
 | 进程职责、数据流、模块与恢复边界 | [系统架构](system_architecture.md) |

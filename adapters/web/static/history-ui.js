@@ -1,3 +1,4 @@
+import {displayTime,displayField} from './time-display.js';
 import {requestPanel} from './request-ui.js';
 import {el,api,safe} from './api.js';
 import {scopeSelector} from './scope-ui.js';
@@ -14,7 +15,7 @@ function readable(value,depth=0){
  if(typeof value!=='object')return el('span',{class:'history-content',text:String(value)});
  if(depth>8)return json(value);
  const box=el('div',{class:'history-fields'});
- for(const [key,v] of Object.entries(value))box.append(el('div',{},el('strong',{text:(labels[key]||key)+'：'}),readable(key==='status'?(states[v]||v):v,depth+1)));
+ for(const [key,v] of Object.entries(value))box.append(el('div',{},el('strong',{text:(labels[key]||key)+'：'}),readable(key==='status'?(states[v]||v):displayField(key,v),depth+1)));
  return box;
 }
 function textBlock(text){
@@ -68,7 +69,7 @@ export async function history(root,heading){
  }
  function card(event,q,t,message){
   const data=event.data||{},msg=message||data.message||(data.content?data:null),time=event.timestamp??event.time;
-  const box=el('article',{class:'card history-card'},el('h3',{text:`#${event.seq} · ${types[event.type]||'运行事件 · '+event.type}`}),el('p',{class:'history-meta',text:`${roles[msg?.role]||'运行系统'} · ${time?new Date(time).toLocaleString('zh-CN',{hour12:false}):'时间未记录'}${data.status?' · '+(states[data.status]||data.status):''}${(data.source||msg?.source)?.kind?' · '+(kinds[(data.source||msg.source).kind]||(data.source||msg.source).kind):''}`}),msg?messageBody(msg):eventBody(event));
+  const box=el('article',{class:'card history-card'},el('h3',{text:`#${event.seq} · ${types[event.type]||'运行事件 · '+event.type}`}),el('p',{class:'history-meta',text:`${roles[msg?.role]||'运行系统'} · ${time!=null&&time!==''?displayTime(time):'时间未记录'}${data.status?' · '+(states[data.status]||data.status):''}${(data.source||msg?.source)?.kind?' · '+(kinds[(data.source||msg.source).kind]||(data.source||msg.source).kind):''}`}),msg?messageBody(msg):eventBody(event));
   if(event.type==='tool/result')box.prepend(el('h4',{text:'工具 · '+(latest.tool_names?.[data.callId||data.message?.toolCallId]||'名称未记录')}));
   if(event.type==='tool/call')box.prepend(el('h4',{text:'工具 · '+(data.name||data.toolName||'未记录名称')}));
   const links=(latest.tool_links||[]).find(x=>x.seq===event.seq);

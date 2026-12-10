@@ -61,7 +61,7 @@ export function httpDomain(url:string,token:string):DomainCall {
   const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
    body:JSON.stringify({version:1,session,method,args,operation_id}),signal:signal&&!tool?AbortSignal.any([signal,AbortSignal.timeout(method==='send_group_message'?75000:20000)]):AbortSignal.timeout(method==='send_group_message'?75000:20000)})
   const value=await response.json() as any
-  if(!response.ok||!value.ok)throw Error(value.detail?.code==='memory_write_denied'?value.error:`domain ${value.error??response.status}: ${value.detail?.next_step??'check parameters'}${value.detail?.failure_id?' failure_id='+value.detail.failure_id:''}${value.detail?.failure_ids?' failure_ids='+JSON.stringify(value.detail.failure_ids):''}`)
+  if(!response.ok||!value.ok)throw Error(value.detail?.code==='memory_write_denied'?value.error:`domain ${value.error??response.status}: ${value.detail?.next_step??'请核对工具参数与当前阶段权限'}${value.detail?.failure_id?' failure_id='+value.detail.failure_id:''}${value.detail?.failure_ids?' failure_ids='+JSON.stringify(value.detail.failure_ids):''}`)
   return value.result
  }
 }

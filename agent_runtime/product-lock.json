@@ -3,9 +3,9 @@
   "schema": 12,
   "sha256": {
     "profiles/product.ts": "d774c5125207dd6d93002ef837c48e81f142e14807bb72cc3050595c67d0c79e",
-    "plugins/product.ts": "112bede879e2db8664e0a16ac060b14416204f8f6df1908e9d315fee7c155eaf",
+    "plugins/product.ts": "8115ad60bd2bed6aa123ccca9ad7e55a69852611ee7fda2c8643780d083fbc97",
     "plugins/retirement.ts": "2702040728502c902c9fddd279dca1f22649a1a67543230d8a0beb575b0c934d",
-    "contracts/product-tools.json": "674b0779ba06b21d9497ef9fcc886a2d70eb9889fb103eb448d2ab02ac9fdf8f",
+    "contracts/product-tools.json": "ee1af837a9ff259e4b0da5f6c3728b32c7bff48056ac5e23acd635ae024cf1f4",
     "scripts/product-driver.ts": "954a38cccb74a24d3c1795242d713d76db3d91cc75dd7cb59585d100b9889d6e",
     "plugins/summary.ts": "357eb953cbd4df85e9339d8eb190f80dbc19234be4650b02dea2a7b7c2f7f326",
     "plugins/rotation-tail.ts": "db61a9f648134422bc0a8974e49979bb5d7d0ac994f5ed4ad8f6c59335c87fe5",
@@ -17,6 +17,6 @@
     "plugins/context-payload.ts": "2570e4a96332c31d490d01fe94a3e802e22af7d7c854051c931ebe58b43bf9b7",
     "plugins/request-evidence.ts": "ca172382fc0cfb8f64faf7df74073201a21296fca16a1483b45b63067f7f270a",
     "scripts/driver-observation.ts": "c73f9ce5b21916b35e1201629130ef1ac120bb2e62b696d983d833ca774243b2",
-    "plugins/media-lifecycle.ts": "9f298e1a400d999c5b51538e3300fd51335aabf8d1b8399d6746b7dfcaa8c081"
+    "plugins/media-lifecycle.ts": "b43e6d5a45f12e047e513b44580c80aeedf1b302695ab6ee69a25ba05267a4fe"
   }
 }

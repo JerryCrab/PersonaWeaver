@@ -1,3 +1,4 @@
+import {displayTime,displayJSON,rememberTimes} from './time-display.js';
 // panel独占轮询、取消和generation；旧响应不得更新新选中的session。
 import { el } from "./api.js";
 import { n, pct } from "./request-render.js";
@@ -53,7 +54,7 @@ export function requestPanel() {
       total = t + b.reserve;
     capacity.append(
       el("p", {
-        text: `本地 tokenMeter 估算 · ${surface.updated_at} · 输入约 ${n(t)} + 输出/控制预留 ${n(b.reserve)} / 日常目标 ${n(b.target)} · 模型窗口 ${n(b.window)}`,
+        text: `本地 tokenMeter 估算 · ${displayTime(surface.updated_at)} · 输入约 ${n(t)} + 输出/控制预留 ${n(b.reserve)} / 日常目标 ${n(b.target)} · 模型窗口 ${n(b.window)}`,
       }),
     );
     for (const [label, value, max] of [
@@ -105,11 +106,13 @@ export function requestPanel() {
             events_after: "-1",
             ...(version ? { since: version } : {}),
           }),
-        { signal: controller.signal },
+        { signal: controller.signal, headers: {"X-PW-Display-Time":"1"} },
       );
       if (!response.ok) throw Error("HTTP " + response.status);
       const data = await response.json();
       if (t !== generation) return;
+      rememberTimes(data._pw_time_display);
+      delete data._pw_time_display;
       if (data.unchanged) return;
       const readingY = window.scrollY;
       version = data.version;
@@ -157,7 +160,7 @@ export function requestPanel() {
             turns.set(key, group);
           }
           group.querySelector("summary").textContent =
-            `轮次 ${key} · 模型调用 ${items.length} 次（本页） · 工具 ${items.reduce((sum, i) => sum + i.tool_count, 0)} 次 · ${items[0].created_at}`;
+            `轮次 ${key} · 模型调用 ${items.length} 次（本页） · 工具 ${items.reduce((sum, i) => sum + i.tool_count, 0)} 次 · ${displayTime(items[0].created_at)}`;
           group
             .querySelector("div")
             .replaceChildren(...items.map((i) => cards.get(i.id).node));
@@ -180,7 +183,7 @@ export function requestPanel() {
         el("h3", { text: "会话系统活动（最近20条；全部见原生事件分页）" }),
         ...(data.activities || []).map((e) =>
           el("p", {
-            text: `#${e.seq} · ${{ "user/message": "输入或维护注入", "maintenance/start": "维护开始", "maintenance/end": "维护结束", "turn/start": "轮次开始" }[e.type] || e.type} · ${e.time}`,
+            text: `#${e.seq} · ${{ "user/message": "输入或维护注入", "maintenance/start": "维护开始", "maintenance/end": "维护结束", "turn/start": "轮次开始" }[e.type] || e.type} · ${displayTime(e.time)}`,
           }),
         ),
       );
@@ -188,7 +191,7 @@ export function requestPanel() {
       next.disabled = cursor == null;
       status.textContent =
         "只读观察已更新 · " +
-        data.updated_at +
+        displayTime(data.updated_at) +
         " · 容量状态：" +
         ({ normal: "正常", soft: "已达软水位", blocked: "达到硬限制" }[
           data.pressure?.status

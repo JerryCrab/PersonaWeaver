@@ -65,6 +65,8 @@ class DshManager:
                 logging.getLogger('PersonaWeaver').warning('dsh diagnostic emitted (content suppressed)')
 
     def request(self, method, timeout=None, **args):
+        from .time_display import project
+        if 'data' in args:args={**args,'data':project(args['data'])}
         execution=self.config.get('execution', {})
         phase='extract' if method in ('extract_stage','evolve') else 'summary' if method=='summarize' else 'chat' if method in ('prompt','continue','remind') else None
         if timeout is None:

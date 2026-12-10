@@ -14,7 +14,7 @@ from .routes import dispatch
 from ...personaweaver.storage import Conflict as ConfigConflict
 
 # 静态资源闭集由 Handler 精确匹配；路径不在此集合即拒绝，不能任意读取磁盘。
-STATIC=frozenset(('index.html','styles.css','api.js','app.js','p5.js','scope-ui.js','history-ui.js','request-ui.js','request-card.js','request-render.js','assets-ui.js'))
+STATIC=frozenset(('index.html','styles.css','api.js','app.js','p5.js','scope-ui.js','history-ui.js','request-ui.js','request-card.js','request-render.js','assets-ui.js','time-display.js'))
 
 
 def unique_object(pairs):
@@ -91,6 +91,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):self.handle_route('PUT')
     # 将 bytes 直出或对象 JSON 编码；写长度、安全头与可选 Cookie/下载头，再输出响应体。
     def send(self,status,value,headers=None,content_type='application/json; charset=utf-8'):
+        if isinstance(value,dict) and self.headers.get('X-PW-Display-Time')=='1':
+            from ...personaweaver.time_display import display_catalog
+            value={**value,'_pw_time_display':display_catalog(value)}
         data=value if isinstance(value,bytes) else json.dumps(value,ensure_ascii=False).encode()
         self.send_response(status)
         for k,v in {'Content-Type':content_type,'Content-Length':str(len(data)),'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',

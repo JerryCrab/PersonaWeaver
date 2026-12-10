@@ -1,3 +1,4 @@
+import {displayTime,displayJSON} from './time-display.js';
 // 卡片拥有详情加载的revision；会话generation/query由panel提供实时getter。
 // 保留展开节点与Unicode输出原文；发送回执仅展示，unknown不重发。
 import { el, api } from "./api.js";
@@ -18,7 +19,7 @@ export function requestCard(item, t, selection) {
       text: `轮次 ${item.turn ?? "未记录"} · 调用步骤 ${item.step ?? "未记录"} / 尝试 ${item.attempt} · ${states[item.status] || item.status}`,
     }),
     el("p", {
-      text: `${item.created_at} · ${item.metadata.model} · 实际请求 ${n(item.body_bytes)} bytes · 输入本地估计 ${n(s.total_tokens)} token`,
+      text: `${displayTime(item.created_at)} · ${item.metadata.model} · 实际请求 ${n(item.body_bytes)} bytes · 输入本地估计 ${n(s.total_tokens)} token`,
     }),
   );
   const input = el(
@@ -163,7 +164,7 @@ export function requestCard(item, t, selection) {
               el("p", {
                 text: "平台发送账本（工具请求不等于平台确认；unknown禁止自动重发）",
               }),
-              el("pre", { text: JSON.stringify(link.deliveries, null, 2) }),
+              el("pre", { text: displayJSON(link.deliveries) }),
             );
         offset = data.next;
       } while (offset != null);

@@ -10,24 +10,24 @@ class WriteDenied(PermissionError):
 
 
 _RECOVERY = {
- 'invalid_card_parameters':'Supply a configured deck ID/name/alias and a positive integer count.',
- 'unknown_deck':'Use an ID/name/alias in the startup-loaded decks.json catalog; no fallback deck is selected.',
- 'card_count_out_of_range':'Reduce count to the selected deck card count; draws have no replacement.',
- 'card_operation_conflict':'Use a new operation ID for changed arguments; completed operations keep their original result.',
- 'search_excludes_profile_and_id':'Search accepts only event/knowledge and cannot include id; use exact read for profile.',
- 'invalid_search_query':'Supply a nonblank description of at most 2000 characters.',
- 'invalid_search_limit':'Use an integer limit from 1 through 50.',
- 'invalid_read_parameters':'Use browse(kind,offset), exact(kind,id), or search(query,kind,limit,offset).',
- 'read_before_write_required':'Read the exact target ID, then retry with its returned revision.',
- 'revision_conflict':'Reread the exact target; review concurrent changes before retrying.',
- 'unsupported_action':'Event supports create only; knowledge supports create/revoke only.',
- 'target_not_found':'Read or search for an existing target ID; do not invent an ID.',
- 'target_already_revoked':'The entry is already revoked; do not revoke it again.',
- 'unresolved_write_failure':'Correct each failed create candidate with corrects_failures=[its failure_id]; unrelated success or receipt retry cannot resolve it. Otherwise leave the stage failed/partial.',
- 'invalid_correction_reference':'corrects_failures must reference unresolved failure IDs returned by this same job, stage and write tool. A failed correction resolves nothing; include all relevant failure IDs in the next corrected create.',
- 'commit_operation_conflict':'Do not reuse an operation ID with different arguments.',
+ "invalid_card_parameters": "请提供启动目录中的牌堆 ID/名称/别名及正整数 count。",
+ "unknown_deck": "请使用启动时加载的 decks.json 目录选择牌堆；不会自动改抽其他牌堆。",
+ "card_count_out_of_range": "请将 count 减至所选牌堆张数以内，单次无放回。",
+ "card_operation_conflict": "同一 operation 不可改变参数；已完成操作保留原结果，不能重抽冒充重试。",
+ "search_excludes_profile_and_id": "搜索仅支持 event/knowledge 且不能同时填写 id；人物请精确读取。",
+ "invalid_search_query": "请提供非空且不超过2000字符的检索描述。",
+ "invalid_search_limit": "limit 必须为1至50的整数。",
+ "invalid_read_parameters": "请按模式填写：浏览 kind/offset，精读 kind/id，搜索 query/kind/limit/offset。",
+ "read_before_write_required": "请先精读准确目标 ID，再以返回的 revision 更新；搜索不授予写凭证。",
+ "revision_conflict": "请重读准确目标，核对并发变化后再明确重试，不能猜测版本。",
+ "unsupported_action": "事件仅支持 create；知识仅支持 create/revoke。",
+ "target_not_found": "请读取或搜索已有目标，不编造 ID。",
+ "target_already_revoked": "目标已撤销，无需重复撤销。",
+ "unresolved_write_failure": "每个失败新增候选须通过 corrects_failures=[对应failure_id] 明确纠正；不相关成功或旧回执重试不能解决。无法纠正则保留阶段失败/部分成功。",
+ "invalid_correction_reference": "corrects_failures 只能引用本任务、阶段和写工具返回的未解决 failure_id；失败纠错不解决旧失败，下次须列入全部相关失败 ID。",
+ "commit_operation_conflict": "不得复用同一 operation ID 提交不同参数。"
 }
 
 def public_error(error):
     code = error if error in _RECOVERY else 'invalid_memory_arguments'
-    return code, _RECOVERY.get(code,'Check the tool schema, allowed fields, category/basis, event period and authorized identities; correct and retry.')
+    return code, _RECOVERY.get(code,'请核对工具 schema、允许字段、category/basis、事件时间和授权人物身份，修正后明确重试。')

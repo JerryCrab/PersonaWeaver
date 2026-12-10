@@ -69,7 +69,7 @@ export class MediaLifecycle {
    session.batches[String(seq)]=batch
    batch.status=count>(this.config.media?.describe_threshold??3)?'describing':'retained'
    await this.save()
-   if(batch.status==='describing')content.push({type:'text',text:'宿主图片处理指令：本轮结束前在普通 assistant 正文中逐图写 [image:ID] 后接可见内容、关键文字和图间关系；看不清须明确说明。必须覆盖本条每个图片ID。正文为内部记录，不自动外发；仍可在同一轮用 send_group_message 正常回复群。群工具内容不算逐图描述。'})
+   if(batch.status==='describing')content.push({type:'text',text:'【图片处理职责】按本条消息的图片顺序记录可见内容，不能根据发送者身份推断图中人物或稳定偏好。\n【执行与完成】本轮结束前在普通 assistant 正文中逐图写 [image:ID] 后接可见内容、关键文字和图间关系；看不清须明确说明。必须覆盖本条每个图片ID。正文为内部记录，不自动外发；仍可在同一轮用 send_group_message 正常回复群。群工具内容不算逐图描述。\n【边界】未知文字、遮挡和无法辨认的细节须明确保留不确定性；不得编造。宿主在整轮最终描述完整后才退为同 ID 占位符；退场/恢复不是再次群发送的理由。'})
   }
   return content
  })}

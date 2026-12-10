@@ -1,6 +1,7 @@
+import {displayJSON} from './time-display.js';
 import { scopeSelector } from "./scope-ui.js";
 import { el, api, safe, notify } from "./api.js";
-const json = (value) => el("pre", { text: JSON.stringify(value, null, 2) });
+const json = (value) => el("pre", { text: displayJSON(value) });
 export function parseConfig(snapshot, editor) {
   const draft = JSON.parse(editor.value);
   draft.permissions = snapshot.value.permissions;

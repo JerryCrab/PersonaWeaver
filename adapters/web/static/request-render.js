@@ -1,3 +1,4 @@
+import {displayField} from './time-display.js';
 // 纯展示：只处理传入的历史body，不读取当前配置补造历史。
 import { el } from "./api.js";
 const CHAT_KINDS = {
@@ -57,7 +58,7 @@ export function human(v, depth = 0) {
               role: "角色",
             }[k] || k,
         }),
-        human(x, depth + 1),
+        human(displayField(k,x), depth + 1),
       ),
     );
   return box;

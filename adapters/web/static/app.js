@@ -1,10 +1,11 @@
+import {displayJSON} from './time-display.js';
 import {assets} from './assets-ui.js';
 import {scopeSelector,overviewEditor,connectionSummary} from './scope-ui.js';
 import {parseConfig,configFields,prompts as promptPage,history as historyPage} from './p5.js';
 import {el,api,safe,notify,setCsrf} from './api.js';
 const root=document.querySelector('#main');let actor;
 function heading(text){const page=el('div');root.replaceChildren(el('h1',{text}),page);document.querySelector('#location').textContent=text;return page}
-function json(value){return el('pre',{text:JSON.stringify(value,null,2)})}
+function json(value){return el('pre',{text:displayJSON(value)})}
 function input(label,value=''){const field=el('input',{value});return {field,node:el('label',{},label,field)}}
 function select(label,values){const field=el('select',{},values.map(value=>el('option',{value,text:value})));return {field,node:el('label',{},label,field)}}
 function login(){const root=heading('登录管理台');const user=input('账号'),password=input('密码');password.field.type='password';const form=el('form',{onsubmit:safe(async event=>{event.preventDefault();const result=await api('/api/auth/login','POST',{username:user.field.value,password:password.field.value});actor=result.actor;setCsrf(result.csrf);document.querySelector('#actor').textContent=actor.username;document.querySelector('#logout').hidden=false;await route()})},user.node,password.node,el('button',{text:'登录',type:'submit'}));root.append(form)}

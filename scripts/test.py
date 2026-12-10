@@ -12,6 +12,7 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 # 显式白名单：纯逻辑、真实SQLite、权限/CAS/合同；不得启动dsh/Provider/平台。
 FAST=[
+ 'tests.v4.test_t32.PresentationTests',
  'tests.v4.test_v403.EvolutionTests',
  'tests.v4.test_v402',
  'tests.v4.test_decks',

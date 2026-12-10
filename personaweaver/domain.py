@@ -81,6 +81,10 @@ class Handler(BaseHTTPRequestHandler):
             if request.get('version') != 1:
                 raise ValueError('version')
             result = self.server.dispatch(self.headers.get('Authorization','')[7:],request)
+            # Display projection only for model tools, not coordinator state/digests.
+            if request.get('method') in ('read_memory','request_memory_update','apply_event_memory','apply_profile_memory','apply_knowledge_memory','complete_memory_stage'):
+                from .time_display import project
+                result=project(result)
             value = {'ok': True, 'result': result}
         except WriteDenied as error:
             status,value=403,{'ok':False,'error':str(error),'detail':error.detail}

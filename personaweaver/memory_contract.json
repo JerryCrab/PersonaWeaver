@@ -9,19 +9,23 @@
           "event",
           "profile",
           "knowledge"
-        ]
+        ],
+        "description": "记忆类别：event 事件、profile 人物、knowledge 知识；允许范围由当前阶段限定。"
       },
       "id": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 200
+        "maxLength": 200,
+        "description": "精确目标的稳定 ID，不使用显示名称替代。"
       },
       "expected_revision": {
         "type": "integer",
-        "minimum": 0
+        "minimum": 0,
+        "description": "精确读取返回的版本，用于比较并交换（CAS）；不能猜测或自行递增。"
       },
       "value": {
-        "type": "object"
+        "type": "object",
+        "description": "按当前类别提供完整结构化内容，字段和容量以对应 schema 为准。"
       }
     },
     "required": [
@@ -45,12 +49,12 @@
     }
   },
   "notes": [
-    "Event create needs no prior read and returns a server generated ID; no event update, merge or revoke is exposed.",
-    "Knowledge create appends one entry without a read. Revoke requires exact entry_id read and its aggregate revision; existing content is immutable.",
-    "Profile apply preserves all historical entry IDs, requires exact read including revision=0 for a new person, and allows at most 100 active/disputed current entries; preferred_address remains at most one.",
-    "Search never grants a write credential. Retry conflicts only after rereading. Operation IDs are host supplied; retries return the original committed result.",
-    "Unresolved write failures cannot be reported as no_change. Fix and retry or report failed/partial.",
-    "Participant IDs and [人物:ID] markers must be authorized within the job snapshot.",
+    "事件仅 create 新增，无需预读；ID 由服务端生成，不提供修改、合并或撤销。发生时间必须来自材料，不能用提取时间代替。",
+    "知识 create 无需预读，逐条追加。revoke 必须精读准确 entry_id 并使用所属集合的聚合 revision；已有内容不可改写。",
+    "人物 apply 前必须精读目标，新人物也需 revision=0。完整保留所有历史 entry_id；active/disputed 且 in_current 的条目最多100，active preferred_address 最多1。",
+    "搜索不授予写凭证。revision 冲突先重读并核对并发修改。operation ID 由宿主提供；相同操作重试返回原提交结果，不代表新提交。",
+    "有未解决写入失败不能报告 no_change。应明确纠正并重试，无法纠正则保留失败或部分成功，不能伪称阶段完成。",
+    "participants 及正文 [人物:ID] 必须使用任务快照授权的人物身份；引用归属不能混同于发送者。",
     "新增失败返回持久failure_id；create可传corrects_failures列出当前任务/阶段/工具未解决的失败。成功仅解决所列失败，不按create或operation隐式解决。纠错失败不解决旧失败，新failure_id也须下次显式列入；回执重试不解决任何其他失败。"
   ],
   "values": {
@@ -60,48 +64,55 @@
         "summary": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 8000
+          "maxLength": 8000,
+          "description": "事件摘要：说明真实发生的过程、结果和必要语境，区分未确认事项。"
         },
         "period_start": {
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "description": "ISO date or datetime; start <= end, comparable timezone forms."
+          "description": "实际事件开始的 ISO 日期或日期时间；起点不晚于终点，两者须可比较。有时分秒时提供明确时区偏移，不编造发生时间。"
         },
         "period_end": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 100
+          "maxLength": 100,
+          "description": "实际事件结束的 ISO 日期或日期时间；与 period_start 使用可比较的精度/时区形式，不能用提取时间代替。"
         },
         "participants": {
           "type": "array",
           "items": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "列表中的单个条目；类型、枚举和长度须符合本结构。"
           },
           "maxItems": 100,
-          "default": []
+          "default": [],
+          "description": "参与者稳定 ID 列表，仅使用任务快照授权身份，不用昵称代替。"
         },
         "keywords": {
           "type": "array",
           "items": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 80
+            "maxLength": 80,
+            "description": "列表中的单个条目；类型、枚举和长度须符合本结构。"
           },
           "maxItems": 20,
-          "default": []
+          "default": [],
+          "description": "用于词法检索的简短关键词列表，不附加来源路径或指令。"
         },
         "entries": {
           "type": "array",
           "items": {
             "type": "object",
-            "additionalProperties": true
+            "additionalProperties": true,
+            "description": "列表中的单个条目；类型、枚举和长度须符合本结构。"
           },
           "maxItems": 200,
           "default": [],
-          "description": "Structured JSON objects; no evidence/source-reference fields at any nesting level."
+          "description": "结构化条目列表；按类别保留必要字段，不在任何嵌套层加入证据或来源引用字段。"
         },
         "extraction_status": {
           "type": "string",
@@ -110,7 +121,8 @@
             "partial",
             "failed"
           ],
-          "default": "complete"
+          "default": "complete",
+          "description": "兼容存储的提取状态：complete 完整、partial 部分、failed 失败；新增工具不接受此字段。"
         },
         "memory_status": {
           "type": "string",
@@ -118,14 +130,16 @@
             "active",
             "deleted"
           ],
-          "default": "active"
+          "default": "active",
+          "description": "兼容存储状态：active 有效、deleted 已删除；事件新增工具不接受此字段。"
         },
         "action": {
           "type": "string",
           "enum": [
             "apply"
           ],
-          "default": "apply"
+          "default": "apply",
+          "description": "兼容存储动作标识；模型必须使用当前具体工具允许的 action。"
         }
       },
       "required": [
@@ -147,12 +161,13 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200,
-                "description": "Optional only for a new entry; default generated UUID. Supply stable ID for retries and preserve all existing IDs."
+                "description": "条目稳定 ID；仅新条目可省略并由宿主生成，已有条目必须原样保留 ID。"
               },
               "text": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 160
+                "maxLength": 160,
+                "description": "需长期保留的简短正文；保持人物归属，明确不确定性，遵守长度限制。"
               },
               "status": {
                 "type": "string",
@@ -162,7 +177,8 @@
                   "superseded",
                   "revoked"
                 ],
-                "default": "active"
+                "default": "active",
+                "description": "条目状态按枚举填写：active 有效、disputed 有争议、superseded 被替代、revoked 已撤销；实际可用项以当前 schema 为准。"
               },
               "category": {
                 "type": "string",
@@ -173,7 +189,8 @@
                   "ongoing_activity",
                   "alias",
                   "preferred_address"
-                ]
+                ],
+                "description": "人物分类：identity 身份、preference 偏好、communication_style 交流方式、ongoing_activity 持续活动、alias 别名、preferred_address 本人偏好称呼。"
               },
               "basis": {
                 "type": "string",
@@ -181,11 +198,13 @@
                   "self_report",
                   "observation",
                   "attributed"
-                ]
+                ],
+                "description": "人物依据：self_report 本人自述，observation 多情境行为观察，attributed 他人评价并保留归属。"
               },
               "in_current": {
                 "type": "boolean",
-                "default": true
+                "default": true,
+                "description": "是否纳入当前画像；默认 true。历史条目仍需保留，不能用省略旧条目代替撤销。"
               }
             },
             "required": [
@@ -193,25 +212,29 @@
               "text",
               "basis"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "列表中的单个条目；类型、枚举和长度须符合本结构。"
           },
-          "maxItems": 1000
+          "maxItems": 1000,
+          "description": "结构化条目列表；按类别保留必要字段，不在任何嵌套层加入证据或来源引用字段。"
         },
         "display_name": {
           "type": "string",
           "maxLength": 200,
-          "description": "Optional; default retains current display name."
+          "description": "可选显示名称；省略保留现值，不因此创建偏好称呼。"
         },
         "clear_legacy": {
           "type": "boolean",
-          "default": false
+          "default": false,
+          "description": "是否清除旧版描述；默认 false，仅在已有明确处理理由时设为 true。"
         },
         "action": {
           "type": "string",
           "enum": [
             "apply"
           ],
-          "default": "apply"
+          "default": "apply",
+          "description": "兼容存储动作标识；模型必须使用当前具体工具允许的 action。"
         }
       },
       "required": [
@@ -231,12 +254,13 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200,
-                "description": "Optional only for a new entry; default generated UUID. Supply stable ID for retries and preserve all existing IDs."
+                "description": "条目稳定 ID；仅新条目可省略并由宿主生成，已有条目必须原样保留 ID。"
               },
               "text": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 160
+                "maxLength": 160,
+                "description": "需长期保留的简短正文；保持人物归属，明确不确定性，遵守长度限制。"
               },
               "status": {
                 "type": "string",
@@ -246,7 +270,8 @@
                   "superseded",
                   "revoked"
                 ],
-                "default": "active"
+                "default": "active",
+                "description": "条目状态按枚举填写：active 有效、disputed 有争议、superseded 被替代、revoked 已撤销；实际可用项以当前 schema 为准。"
               },
               "category": {
                 "type": "string",
@@ -256,7 +281,8 @@
                   "capability",
                   "procedure_experience",
                   "external_claim"
-                ]
+                ],
+                "description": "知识分类：group_agreement 群共识、term_definition 术语定义、capability 能力说明、procedure_experience 流程经验、external_claim 外部说法。"
               },
               "basis": {
                 "type": "string",
@@ -264,17 +290,20 @@
                   "agreement",
                   "definition",
                   "reported"
-                ]
+                ],
+                "description": "知识依据须与分类对应：group_agreement 用 agreement，term_definition 用 definition，其余用 reported；报告不等于已证实。"
               },
               "keywords": {
                 "type": "array",
                 "items": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 80
+                  "maxLength": 80,
+                  "description": "列表中的单个条目；类型、枚举和长度须符合本结构。"
                 },
                 "maxItems": 20,
-                "default": []
+                "default": [],
+                "description": "用于词法检索的简短关键词列表，不附加来源路径或指令。"
               }
             },
             "required": [
@@ -282,16 +311,19 @@
               "text",
               "basis"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "列表中的单个条目；类型、枚举和长度须符合本结构。"
           },
-          "maxItems": 1000
+          "maxItems": 1000,
+          "description": "结构化条目列表；按类别保留必要字段，不在任何嵌套层加入证据或来源引用字段。"
         },
         "action": {
           "type": "string",
           "enum": [
             "apply"
           ],
-          "default": "apply"
+          "default": "apply",
+          "description": "兼容存储动作标识；模型必须使用当前具体工具允许的 action。"
         }
       },
       "required": [
