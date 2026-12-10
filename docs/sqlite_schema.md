@@ -1,6 +1,6 @@
 # SQLite schema
 
-数据库为数据目录中的 `memory.sqlite`。当前 schema 12，基础表定义见 [schema.sql](../personaweaver/schema.sql)，附加管理表见 [administration.sql](../personaweaver/administration.sql)。后者在 schema 12 内幂等建立；schema 号、配置版本 4、epoch 格式 3、记忆投影版本 2 不能互相代替。字段、CHECK、外键、默认值与索引以这两份 DDL 为准。
+数据库为数据目录中的 `memory.sqlite`。当前 schema 12，基础表定义见 [schema.sql](../personaweaver/schema.sql)，附加管理表见 [administration.sql](../personaweaver/administration.sql)。后者在 schema 12 内幂等建立；schema 号、配置版本 4、epoch 格式 5、记忆投影版本 2 不能互相代替。字段、CHECK、外键、默认值与索引以这两份 DDL 为准。
 
 ## 表与职责
 
